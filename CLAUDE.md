@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **522** (see `version.json` — that file is the source of truth).
+Current version: **523** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1673,10 +1673,16 @@ minute until the cache refreshes.
   7. **Settings is a list that opens one section** below 1000px (`.sec-open`), two panes above.
   8. **Home starts with Upcoming and Cash flow open**; a saved fold choice still wins.
      `refreshHome()` redraws it after any invoice, expense or trip write made from there.
+  9. **Polish rules (v523).** List dates drop the year when it's this year (`stDate`). Money
+     in a desktop table is right-aligned (`.num`). Filters sit behind a Filter button beside
+     the search (`toggleFilters`) that stays highlighted while one is set (`paintFilterBtn`).
+     A customer row has one ⋮ (`openCustomerMenu`: call, email, map, invoices). Home's
+     figures carry no icons and wrap by flex, so a switched-off section leaves no gap. On a
+     desktop two Home cards share a row only while both are open.
 - **No double card layering on list pages.** Wrappers are
   `class="card list-card"`; on mobile `.list-card` is flattened (transparent,
   no border/shadow) so each row is its own card. Row cards get the shadow via
-  `.list-card table tr, .cust-card`. If you add a header/filter needing a card
+  `.list-card table tr`. If you add a header/filter needing a card
   background, keep it in a real `.card` and render rows OUTSIDE it.
 - **Top bar action buttons must wrap their label in `<span>`** — the mobile
   rule `#topbar-actions .btn span{display:none}` collapses them to icon-only
