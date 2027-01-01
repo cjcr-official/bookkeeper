@@ -14,7 +14,10 @@
 <meta name="description" content="Bookkeeper — free single-file accounting for a one-person business: invoices, expenses, mileage, time, budget, bank reconciliation and reports.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- default, NOT black-translucent: that draws the page under the status bar, where iOS 26
+     blurs it and also makes the page one status bar too short. iOS reads this when the app is
+     added to the Home Screen, so older installs are handled by "FULL SCREEN ON iOS" below. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Bookkeeper">
 <meta name="application-name" content="Bookkeeper">
 <!-- theme-color is rewritten per theme by applyThemeAttr(); this is the boot value.
@@ -43,6 +46,7 @@
 
 /* ── DARK THEME (default) ── */
 :root{
+  --tab-pad:env(safe-area-inset-bottom,0px);   /* home-indicator room under the tab bar */
   /* Tells the browser which way its OWN widgets should paint (date-picker panels,
      number spinners, placeholder grey). Without it the native bits render light
      inside a dark app. Flipped to `light` on the light theme below. */
@@ -849,9 +853,9 @@ body.modal-open .main{overflow:hidden}
   .sidebar{
     position:fixed;bottom:0;left:0;right:0;top:auto;
     width:100%;
-    /* Sit flush to the bottom edge — no reserved cushion. */
-    height:62px;
-    padding-bottom:0;
+    /* The bar's colour runs to the bottom edge; the tabs sit above the home indicator. */
+    height:calc(62px + var(--tab-pad));
+    padding-bottom:var(--tab-pad);
     flex-direction:row;align-items:flex-start;
     border-right:none;
     /* Solid: translucent let scrolled content bleed through and tint the tabs. */
@@ -996,9 +1000,8 @@ body.modal-open .main{overflow:hidden}
      position:fixed, not sticky — sticky kept anchoring to clipped card/modal-body
      ancestors on iOS and hovered mid-form. The page gets bottom padding so the
      last field can scroll clear of the bar. */
-  /* no safe-area term: the tab bar itself sits flush at bottom:0 (62px tall),
-     so adding the inset here floats the bar ~34px too high on Face-ID iPhones */
-  .settings-save-row{position:fixed;left:.875rem;right:.875rem;bottom:70px;z-index:350}
+  /* 8px above the tab bar, whatever height that is */
+  .settings-save-row{position:fixed;left:.875rem;right:.875rem;bottom:calc(70px + var(--tab-pad));z-index:350}
   .settings-save-row .btn{width:100%;justify-content:center;min-height:48px;}
   #page-profile{padding-bottom:76px}
   #page-settings{padding-bottom:40px}
@@ -1042,6 +1045,24 @@ body.modal-open .main{overflow:hidden}
   /* keep invoice line-item table as real table */
   /* invoice line items use stacked cards on mobile (rendered in JS) */
 }
+
+/* ── FULL SCREEN ON iOS (v533) ──
+   An install made with black-translucent gets a page one status bar too short on iOS 26: the
+   tab bar stopped 59px above the bottom edge over a strip of another colour. Making the root
+   as tall as the screen lets iOS grow the page to fit. 100lvh caps it, so wherever the page is
+   already the right height nothing changes. */
+@media (display-mode:standalone){
+  html{height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}
+  .app{height:min(100lvh,calc(100dvh + env(safe-area-inset-top,0px)))}
+  /* A solid fixed strip under the status bar: iOS can use its flat colour instead of a blur.
+     Zero height on installs made with the "default" style. */
+  body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:401}
+}
+/* Set by fitScreen() when iOS left the page short anyway: paint the leftover strip as part of
+   the tab bar, and don't also pad the bar for a home indicator it isn't touching. */
+html.short-view{--tab-pad:0px;background:var(--surface)}
+html.short-view .app{height:100dvh}   /* or the end of every list would sit behind the bar */
+@media print{body::before{display:none}}
 
 /* ===================== DESIGN LAYER (v521) =====================
    Flat and quiet. White (or near-black) surfaces, hairline borders, one typeface, one
@@ -1441,7 +1462,7 @@ td .btn.btn-sm i{font-size:17px}
      are filled in by evaluateInstallHint(): Android/Samsung get a one-tap
      install (beforeinstallprompt), iOS gets the Share → Add to Home Screen
      instructions, since Safari exposes no programmatic install. -->
-<div id="install-hint" style="display:none;position:fixed;bottom:62px;left:0;right:0;z-index:9000;background:var(--surface2,#232d42);border-top:1px solid var(--border2,#2a3349);padding:.9rem 1rem;padding-bottom:max(.9rem,env(safe-area-inset-bottom,.9rem));font-size:13px;color:var(--text,#e8eaf0);display:flex;align-items:center;gap:.75rem">
+<div id="install-hint" style="display:none;position:fixed;bottom:calc(62px + var(--tab-pad));left:0;right:0;z-index:9000;background:var(--surface2,#232d42);border-top:1px solid var(--border2,#2a3349);padding:.9rem 1rem;padding-bottom:max(.9rem,env(safe-area-inset-bottom,.9rem));font-size:13px;color:var(--text,#e8eaf0);display:flex;align-items:center;gap:.75rem">
   <i class="ti ti-device-mobile" style="font-size:22px;color:#3b82f6;flex-shrink:0"></i>
   <div id="install-hint-text" style="flex:1;line-height:1.4">For fullscreen, tap <i class="ti ti-share" style="font-size:15px;vertical-align:-2px"></i> <strong>Share</strong> then <strong>Add to Home Screen</strong>.</div>
   <button id="install-hint-btn" onclick="promptInstall()" style="display:none;background:var(--accent,#7b6cff);border:none;color:#fff;font-size:13px;font-weight:700;padding:.5rem .9rem;border-radius:999px;cursor:pointer;flex-shrink:0;font-family:'Plus Jakarta Sans',sans-serif">Install</button>
@@ -2817,6 +2838,18 @@ function renderAccountsPage() {
   }
   renderPlaidBlock();
 }
+// Did iOS leave the page short of the screen? Only an install that draws under the status bar
+// (top inset above 0) can be; on any other, a page shorter than the screen is normal.
+function fitScreen() {
+  const probe = getComputedStyle(document.body, '::before');
+  const inset = probe.position === 'fixed' ? parseFloat(probe.height) || 0 : 0;   // only drawn when installed
+  const portrait = window.innerHeight > window.innerWidth;
+  document.documentElement.classList.toggle('short-view', inset > 0 && portrait && screen.height - window.innerHeight > 20);
+}
+fitScreen();
+window.addEventListener('resize', fitScreen);
+window.addEventListener('pageshow', fitScreen);
+window.addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
 let _viewResizeTimer = null;
 let _lastIsMobile = window.innerWidth <= 768;
 function rerenderCurrentView() {
