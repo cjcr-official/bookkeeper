@@ -464,6 +464,15 @@ test('every path that can change an attachment repaints the summary', () => {
   }
 });
 
+test('a category added under one bank account is offered where no account is picked', () => {
+  const run = new Function('profile', 'lsGet', ['accountCatMap', 'getCategories', 'allCategories'].map(extract).join('\n') + '\nreturn allCategories();');
+  const got = run({ expense_categories: ['Business', 'Meal'], account_categories: { b1: ['business', 'Meal', 'Subscriptions'], b2: ['Fuel'], b3: null } }, () => null);
+  if (got.join() !== 'Business,Meal,Subscriptions,Fuel') throw new Error('got ' + got.join());
+  if (run({ expense_categories: ['Business'] }, () => null).join() !== 'Business') throw new Error('no account lists should leave the general list alone');
+  if (!/allCategories\(\)/.test(extract('bulkExpFieldsHTML'))) throw new Error('bulk edit must use allCategories()');
+  if (!/csel\.innerHTML = allCategories\(\)/.test(src)) throw new Error('the repeating expense form must use allCategories()');
+});
+
 console.log('');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

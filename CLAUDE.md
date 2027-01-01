@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **529** (see `version.json` — that file is the source of truth).
+Current version: **530** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1051,7 +1051,8 @@ alter table profiles add column if not exists expense_categories jsonb;
 -- inline "Manage" panel (currentExpBank()-scoped) forks an account's list from the
 -- global default on its first add/remove (saveCategories(arr, itemId)); other
 -- accounts and single-bank users are untouched. App works before this runs
--- (accountCatMap() falls back to {}).
+-- (accountCatMap() falls back to {}). A form with no one account behind it (bulk edit,
+-- repeating expense) uses allCategories(), the general list plus every account's (v530).
 alter table profiles add column if not exists account_categories jsonb default '{}'::jsonb;
 -- notify_hour: hour (America/Denver, 6–11) the recurring-due morning push fires.
 alter table profiles add column if not exists notify_hour integer default 8;
