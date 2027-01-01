@@ -1,1 +1,1 @@
-{"version": 520, "note": "v520: Saving is safer. A dropped signal can't delete an expense while you save an invoice, double taps don't record twice, renaming a repeating event doesn't duplicate it, and a save that fails now says so."}
+{"version": 521, "note": "v521: A cleaner look throughout, plus estimates, backups, a Pay online button, a warning on reused invoice numbers, and hours marked as billed."}

@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **520** (see `version.json` — that file is the source of truth).
+Current version: **521** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -62,8 +62,8 @@ merge waiting for an answer, and don't ask again in a later session.
 - **Client:** standalone PWA on iPhone (Add to Home Screen → full screen).
 
 Loaded from CDN at runtime (NOT bundled): `@supabase/supabase-js v2`, `jspdf 2.5.1`,
-`html2canvas 1.4.1`. Fonts (Google): Plus Jakarta Sans (UI), JetBrains Mono
-(numbers/labels), DM Serif Display (wordmark).
+`html2canvas 1.4.1`. Font (Google): Plus Jakarta Sans, for everything
+(v521; numbers get `tabular-nums`, not a second typeface).
 
 Supabase project URL + anon key are hard-coded in `index.html` (search `supabase.co`
 / `createClient`). RLS policies limit rows to `auth.uid() = user_id` (and
@@ -667,7 +667,10 @@ stray `}` inside a call passed cleanly). A broken Worker deploys and every endpo
 node --input-type=module --check < worker/push-cron.js
 ```
 
-Eighteen test suites run the SHIPPED code (they extract functions out of `index.html` by
+**GitHub runs all of this on every pull request and every push to `main`**
+(`.github/workflows/test.yml`, v521). It picks up `test/*.test.mjs` by itself.
+
+Nineteen test suites run the SHIPPED code (they extract functions out of `index.html` by
 brace-matching and eval them with stubbed globals — no copy-paste, no build step):
 
 ```bash
@@ -689,6 +692,7 @@ node test/time.test.mjs        # Time Clock: a punch belongs to its LOCAL day
 node test/a11y.test.mjs        # tappable divs stay operable through every redraw
 node test/saving.test.mjs      # partial failures, double taps, and what a save may not overwrite
 node test/signup.test.mjs      # nobody registers without an invite — and it fails CLOSED
+node test/extras.test.mjs      # estimates, duplicate numbers, billed hours, pay link, backup, problem log
 node test/plaid.test.mjs       # bank data needs aal2; a token is never dropped before Plaid revokes it
 ```
 
@@ -1383,6 +1387,30 @@ minute until the cache refreshes.
   (localStorage), then advances that marker. Fires once per foreground
   (`_notifFgShown`), and never over the app-lock screen or another open modal.
   (It no longer pops on every open — only when a reminder actually fired.)
+- **Estimates (v521):** an estimate is an `invoices` row numbered `EST-YYNN`, always
+  `draft`, never paid. `isEstimate(inv)` (the prefix) is the only test. Being a draft is what
+  keeps it out of Outstanding, Upcoming, the bell and the calendar, so **never give one
+  another status** (bulk edit refuses; `saveInvoice` forces it). "Turn into an invoice"
+  (`convertEstimateInForm`) changes the same record to the next number and today's date, and
+  writes nothing until Save. Payment, customer expenses and mileage are hidden on it
+  (`.no-est`): those write real ledger rows. No migration.
+- **Billing safeguards (v521):** a number already on another invoice asks first
+  (`invoiceNumberClash`, against what this device has loaded). A line made from a punch
+  carries `time_id`, and `timeBilledOn()` derives "Billed on #…" from the invoices; nothing
+  separate is stored, so deleting the invoice frees the hours. Hours billed before v521 have
+  no `time_id` and still show as unbilled.
+- **Pay online (v521):** `pay_methods` type `online` holds a link the owner made at Stripe,
+  Square or PayPal. https only (`cleanPayUrl`). Unpaid invoices print a button; `htmlToPDF`
+  lays real link areas over the picture, since html2canvas flattens anchors. The app never
+  learns of the payment: it is recorded like any other.
+- **Backup (v521, Settings → Backup):** a .zip of spreadsheets plus `backup.json`, built on
+  the device (`makeZip`). It reads the server, never `cache`, and **makes nothing if any
+  table fails**: `cache` turns a failed load into an empty list. It takes its tables from
+  `Object.keys(cache)`, so a new one is included by itself. Saving is a second tap because
+  the share sheet needs a fresh one. There is no restore button.
+- **Problem log (v521, Settings → About):** crashes and failed requests, last 30, in
+  localStorage `bk-errors`; sent nowhere. Method and path only, never the query string or a
+  quoted value, because those hold customer data. `watchedFetch` only observes.
 - **Invoices:** status tabs (All/Draft/Sent/Paid/Overdue) + search; pro PDF/print
   modeled on the business Word template; numbers auto-generate **YYNN** (2-digit
   year + sequence, editable). Share builds a real PDF via an off-screen 780px
@@ -1637,21 +1665,35 @@ minute until the cache refreshes.
   3. **Row buttons are quiet.** `.m-card-actions` and `.btn-sm.btn-danger` are neutral
      until pressed. Red at rest means money out or overdue. A form footer's Delete is
      full size and stays red.
-  4. **Mono capitals are for a field's NAME only.** Explanations after it, and text beside
-     a checkbox, are ordinary sentences (`label span[style*="font-weight:400"]`,
-     `label:has(>input[type="checkbox"])`).
+  4. **Labels are ordinary sentences**; an explanation after one is lighter, not smaller caps.
   5. **Don't say it twice.** No group header over a single card of the same name (Home's
      groups are Schedule and Money), no zero tax line on the invoice form.
 
 - **Income is ALWAYS green, expenses red** (charts, amounts, badges). Non-negotiable.
-- **Modern revamp design system (v90+):** violet gradient accent (`--accent` →
-  `--accent2`), frosted-glass top bar / bottom nav / modal / toast (`--glass` +
-  `backdrop-filter`), soft deep cards (`--radius-lg`, `--shadow`), pill
-  buttons/badges (`--radius-pill`) with tactile `:active` scale, tinted
-  radial-gradient body canvas, tabular figures app-wide
-  (`font-variant-numeric: tabular-nums`). The "MODERN REVAMP" CSS block sits
-  just before the **first** `</style>`. Mono uppercase micro-labels + tabular
-  numerals are the signature.
+- **Design layer (v521).** Replaced the v90 "modern revamp" (gradients, glows, frosted
+  glass, mono capitals, pill buttons, the scroll "rolodex"). The block is marked
+  "DESIGN LAYER (v521)" just before the **first** `</style>`. Rules:
+  1. **Flat and quiet.** One accent colour, hairline borders, one soft shadow. Filled
+     accent means THE action on the screen; give a page one of those. White-on-accent uses
+     `--accent-solid` / `--on-accent`, never `--accent` with `#fff` (it fails contrast in
+     the dark themes).
+  2. **One typeface, sentence case.** No mono, no `text-transform:uppercase`, nothing under
+     11px on screen. The printed documents keep their own capitals.
+  3. **Phone rows have no edit or delete buttons.** Tapping the row edits; Delete lives in
+     the form's footer (`deleteFromForm`), where you can see what you're deleting, and the
+     form closes only if the record really went. A row keeps at most one icon for something
+     the form can't do (preview an invoice, open a receipt). Desktop tables keep theirs.
+  4. **One `+` in the phone top bar.** Secondary actions carry `.tb-sec` in `showPage`'s
+     `actions` map: labelled buttons on a desktop, folded into the ⋮ sheet on a phone
+     (`openPageMenu` reads them from the bar, so there is no second list to maintain).
+  5. **`openSheet(title, items)` is the one "pick something" sheet**: More, a page's menu, a
+     bank's menu. More used to swap the bar's tabs in place, so the tab you were reaching
+     for moved.
+  6. **A bank's Rename / Reconnect / Disconnect sit in its ⋮ menu** (`openBankMenu`).
+     Disconnect was a thumb-width from Reconnect.
+  7. **Settings is a list that opens one section** below 1000px (`.sec-open`), two panes above.
+  8. **Home starts with Upcoming and Cash flow open**; a saved fold choice still wins.
+     `refreshHome()` redraws it after any invoice, expense or trip write made from there.
 - **No double card layering on list pages.** Wrappers are
   `class="card list-card"`; on mobile `.list-card` is flattened (transparent,
   no border/shadow) so each row is its own card. Row cards get the shadow via
@@ -1705,7 +1747,7 @@ behaviors are easy to break without noticing. What exists and must keep working:
   moment a modal closes out of order) we keep **at most ONE sentinel entry**
   (`history.state.bkGuard`) parked whenever something is open, and read live DOM
   state to decide what back means: topmost open modal → close it; a
-  user-expanded More group → collapse it; else walk `_pageHistory` back a page;
+  an open Settings section on a narrow screen → back to the list; else walk `_pageHistory` back a page;
   else Dashboard; else don't intervene (leaving the app is correct). `navSync()`
   is coalesced onto a `setTimeout(0)` and is called from `openModal`,
   `closeModal`, `showPage`, `setNavMore`, and once after `boot()` (a reload
@@ -1946,7 +1988,7 @@ behaviors are easy to break without noticing. What exists and must keep working:
   `[hidden]` rule with it, or toggle a class instead.
 - **A tap-driven list must not re-render the whole list.** Same family as the
   keystroke rule above: re-rendering on each bulk-select tap flickered and reset the
-  scroll position (and re-ran `rolodexTick`). `bulkPaint(id)` toggles only the touched
+  scroll position. `bulkPaint(id)` toggles only the touched
   row's classes.
 - **A reconcile run can outlive the panel it draws into (v490).** `plaidCheckYear`
   and `plaidPull` are the slowest things in the app, so they're the ones a user

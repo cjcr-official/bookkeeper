@@ -1,0 +1,33 @@
+# Runs every check on every change: both files have to parse, and all suites must pass.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The app's script parses
+        run: |
+          node -e "const h=require('fs').readFileSync('index.html','utf8'); const s=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).reduce((a,b)=>a.length>b.length?a:b,''); require('fs').writeFileSync('/tmp/app.js',s)"
+          node --check /tmp/app.js
+      # As a module: a plain --check passes on broken module source.
+      - name: The Worker parses
+        run: node --input-type=module --check < worker/push-cron.js
+      - name: Test suites
+        run: |
+          failed=0
+          for t in test/*.test.mjs; do
+            echo "::group::$t"
+            node "$t" || { failed=1; echo "::error::$t failed"; }
+            echo "::endgroup::"
+          done
+          exit $failed
