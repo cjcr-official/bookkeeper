@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **528** (see `version.json` — that file is the source of truth).
+Current version: **529** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -856,6 +856,14 @@ a database that could fail on purpose:
    record twice. Form Save buttons use `withBusy`.
 6. **No false "Saved".** The Budget savers return false and restore the stored value on
    failure, so check the result. `showToast` won't let a success cover a fresh error.
+7. **A table that failed to load is not an empty table (v529).** `loadAllData` lists failures in
+   `_loadFailed`, and `#load-error` names them until Retry works. A table or column whose SQL
+   hasn't been run (`notMigrated`) doesn't count. While anything is missing, nothing recurring is
+   generated and no month is stamped; anything else that works its answer out from other records
+   calls `recordsReady()` first.
+8. **A read that failed is not permission to write (v529).** `updateProfileJson` returns the
+   error instead of saving over the column from this device's older copy.
+9. **Delete a file only after the save that drops it has worked (v529).** Same order as rows.
 
 Scalar settings (`notify_hour`, `logo`, `time_format`, `hourly_rate`,
 `push_subscription`, `hidden_modules`) are a different case: last-write-wins is the
@@ -1299,7 +1307,7 @@ minute until the cache refreshes.
   while open), and **`refreshNotifBadge()`** — the bell counts missed/today events
   out of `cache.jobs` and mirrors that count onto the Home Screen app icon, so
   ticking tonight's job done used to leave a red dot on both until the user changed
-  pages. Route any new Home-local write through it. (`showDataLoadError`'s Retry had
+  pages. Route any new Home-local write through it. (The failed-load Retry, now `retryLoad`, had
   the same shape of bug from the other end: it re-rendered the Dashboard whatever
   page you were on, so retrying from Invoices reloaded the data and left the empty
   list sitting there. It calls `rerenderCurrentView()` now.) `test/home.test.mjs`

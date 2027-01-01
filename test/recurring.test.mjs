@@ -50,7 +50,7 @@ function extractConst(name) {
 // Build a sandbox around the SHIPPED functions. `failOn` makes the Nth insert fail,
 // the way a dropped connection mid-catch-up does. `hidden` is the Sections set — a
 // switched-off section must not keep generating records behind the user's back.
-function build({ recurring, failOn = 0, todayStr = '2026-04-15', hidden = [], customers = [] }) {
+function build({ recurring, failOn = 0, todayStr = '2026-04-15', hidden = [], customers = [], loadFailed = false }) {
   const inserted = [], updates = [], toasts = [];
   let inserts = 0;
   const sb = {
@@ -67,7 +67,7 @@ function build({ recurring, failOn = 0, todayStr = '2026-04-15', hidden = [], cu
   const logged = [];
   const factory = new Function(
     'sb', 'cache', 'profile', 'currentUser', 'today', 'isModuleHidden', 'showToast', 'console', 'parseDate',
-    `const nextInvoiceNumber = () => '2601';
+    `const nextInvoiceNumber = () => '2601', _dataLoadFailed = ${loadFailed};
      ${extractConst('RECUR_KINDS')}
      ${extract('recurMeta')}
      ${extract('recurHidden')}
@@ -145,6 +145,12 @@ await atest('the periods that did generate are stamped, so a retry cannot duplic
   ok(!dates.includes('2026-01-10') && !dates.includes('2026-02-10'),
     'Jan/Feb were written a second time: ' + dates.join(', '));
   ok(dates[0] === '2026-03-10', 'the retry resumes at the period that failed');
+});
+
+await atest('nothing generates while a table failed to load, and the schedule waits', async () => {
+  const rec = { id: 'x', kind: 'expense', active: true, frequency: 'monthly', next_date: '2026-04-01', data: { amount: 5 } };
+  const h = build({ recurring: [rec], loadFailed: true });
+  eq(await h.processRecurring(), 0); eq(h.inserted.length, 0); eq(rec.next_date, '2026-04-01');
 });
 
 await atest('a failure is reported, never counted as a success', async () => {

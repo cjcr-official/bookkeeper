@@ -1,1 +1,1 @@
-{"version": 528, "note": "v528: Removed the tax estimate from Home."}
+{"version": 529, "note": "v529: Safer on weak signal. The app says when something didn't load, and a failed save can't lose a receipt."}

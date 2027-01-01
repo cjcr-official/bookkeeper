@@ -159,5 +159,70 @@ await test('a success message cannot cover an error that came just before it', (
   now += 2000; show('Saved', 'success'); assert.equal(el.textContent, 'Saved');
 });
 
+// ── v529: what a missing list, a dropped read or a slow start may not do ──
+const loadWorld = bad => {
+  const cacheLit = src.match(/let cache = (\{.*?\});/)[1], toasts = [], ran = [];
+  const el = { hidden: true, textContent: '' };
+  const env = {
+    sb: { from: t => { const q = { select: () => q, eq: () => q, order: () => q, range: () => q, single: () => q,
+      then: (a, b) => Promise.resolve(bad[t] ? { data: null, error: bad[t] } : { data: t === 'profiles' ? { id: 'u' } : [{ id: t }], error: null }).then(a, b) }; return q; } },
+    currentUser: { id: 'u' }, document: { getElementById: () => el }, showToast: m => toasts.push(m), setTimeout: () => 0,
+    setHiddenModulesLS() {}, applyModuleVisibility() {}, ensurePlaidBanks() {}, migrateReconTags() {}, migrateInvoiceNumbers: async () => ran.push('numbers') };
+  const head = src.slice(src.indexOf('let _dataLoadFailed = false'), src.indexOf('async function loadAllData()'));
+  const api = new Function(...Object.keys(env), `let profile = {}, cache = ${cacheLit};` + head + extract('loadAllData') + extract('paintLoadError') +
+    ';return { loadAllData, recordsReady, cache, failed: () => _loadFailed };')(...Object.values(env));
+  return { ...api, el, ran, toasts };
+};
+await test('one table that fails to load is named, and blocks what depends on it', async () => {
+  const bad = { expenses: { message: 'TypeError: Failed to fetch' } }, w = loadWorld(bad);
+  await w.loadAllData();
+  assert.deepEqual(w.failed(), ['expenses']); assert.equal(w.el.hidden, false); assert.match(w.el.textContent, /expenses/);
+  assert.equal(w.recordsReady(), false); assert.deepEqual(w.ran, []);
+  delete bad.expenses; await w.loadAllData();
+  assert.equal(w.el.hidden, true); assert.equal(w.recordsReady(), true); assert.equal(w.cache.expenses.length, 1);
+  bad.expenses = { message: 'timeout' }; await w.loadAllData();
+  assert.equal(w.cache.expenses.length, 1, 'a failed reload threw away what was already here');
+});
+await test('a table whose SQL has not been run, or a new account, is not a failure', async () => {
+  const w = loadWorld({ loans: { code: 'PGRST205', message: "Could not find the table 'public.loans' in the schema cache" }, trips: { code: '42P01', message: 'relation "trips" does not exist' }, profiles: { code: 'PGRST116', message: 'no rows' } });
+  await w.loadAllData(); assert.deepEqual(w.failed(), []);
+});
+await test('a dropped read never writes a stale column back; a missing column still saves', async () => {
+  const go = async error => {
+    const writes = [], profile = { recon_bank: { old: 1 } };
+    const sb = { from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: null, error }) }) }), upsert: async x => (writes.push(x), { error: null }) }) };
+    const f = new Function('sb', 'profile', 'currentUser', 'console', extract('notMigrated') + extract('updateProfileJson') + ';return updateProfileJson')(sb, profile, { id: 'u' }, console);
+    return { r: await f('recon_bank', c => ({ ...c, n: 1 }), {}), writes, profile };
+  };
+  let x = await go({ message: 'Failed to fetch' });
+  assert.ok(x.r.error); assert.equal(x.writes.length, 0); assert.deepEqual(x.profile.recon_bank, { old: 1 });
+  x = await go({ code: '42703', message: 'column profiles.recon_bank does not exist' }); assert.equal(x.writes.length, 1);
+});
+const expForm = (amount, failing) => {
+  const els = { 'exp-id': 'e1', 'exp-vendor': 'Cable', 'exp-date': '2026-08-10', 'exp-amount': amount };
+  const w = world({ expenses: [linked] }, ['saveExpense'], { document: { getElementById: id => ({ value: els[id] || '', checked: false, options: [] }) },
+    pendingReceiptFile: null, pendingReceiptRemove: true, _recPairTxn: null, _recState: null, giftIdOf: () => '', recBankFor: () => '', cents: n => +n || 0,
+    applyReconBankPicker: async () => {}, recomputeInvoiceTotals: async () => {}, fmt: String, closeModal() {}, renderExpenses() {}, refreshHome() {}, renderStoreCredits() {}, refreshReconcileIfOpen() {} });
+  w.db.fail = (t, op) => failing && op === 'update'; return w;
+};
+await test('a receipt photo is deleted only after the save that drops it', async () => {
+  let w = expForm('25', true); await w.saveExpense(); assert.deepEqual(w.removed, []);
+  w = expForm('25', false); await w.saveExpense();
+  assert.equal(w.removed[0].receipt_path, 'u/r.jpg'); assert.equal(w.db.rows.expenses[0].receipt_path, null);
+});
+await test('an expense with no amount asks for one instead of saving $0', async () => {
+  const w = expForm('', false); await w.saveExpense();
+  assert.equal(w.db.rows.expenses[0].amount, 25); assert.match(w.toasts[0][0], /amount/);
+});
+await test('deleting an invoice says what goes with it', () => {
+  const f = new Function('cache', 'fmt', extract('alsoDeleted') + ';return alsoDeleted')({ expenses: [linked], trips: [{ invoice_id: 'i1' }] }, n => '$' + n);
+  assert.match(f(['i1']), /1 customer expense \(\$25, with 1 receipt photo\) and 1 mileage trip/); assert.equal(f(['zz']), '');
+});
+await test('a slow start never shows the sign-in screen to someone signed in', () => {
+  const b = extract('boot'), t = b.slice(b.indexOf('setTimeout('), b.indexOf('}, 6000)'));
+  assert.ok(t.indexOf('if (currentUser)') > 0 && t.indexOf('if (currentUser)') < t.indexOf("'auth-wrap'"));
+  assert.match(b, /currentUser = session\.user;[\s\S]*?getElementById\('auth-wrap'\)\.style\.display='none'/);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

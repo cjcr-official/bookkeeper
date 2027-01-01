@@ -777,6 +777,10 @@ textarea{resize:vertical;min-height:70px}
    while Android's URL bar is still showing (inset:0 resolves to the large
    viewport there, pushing the passcode keypad under the bottom edge). */
 .loading-screen{position:fixed;inset:0;height:100dvh;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9998;flex-direction:column;gap:1rem;padding:max(1rem,env(safe-area-inset-top,0px)) 1rem max(1rem,env(safe-area-inset-bottom,0px));overflow-y:auto}
+.load-error{display:flex;align-items:center;gap:.7rem;margin-bottom:1rem;padding:.7rem .9rem;border:1px solid var(--amber);border-radius:12px;background:var(--amber-bg);color:var(--text);font-size:13px;line-height:1.4}
+.load-error[hidden]{display:none}
+.load-error i{color:var(--amber);font-size:18px}
+.load-error span{flex:1}
 .loading-screen h2{font-size:18px;color:var(--text2)}
 .loading-bar{width:200px;height:2px;background:var(--border2);border-radius:1px;overflow:hidden}
 .loading-bar::after{content:'';display:block;height:100%;width:40%;background:var(--accent);border-radius:1px;animation:loadslide 1s ease-in-out infinite alternate}
@@ -1471,6 +1475,7 @@ td .btn.btn-sm i{font-size:17px}
     </div>
   </div>
   <div class="loading-bar" style="margin-top:8px"></div>
+  <div id="loading-slow" hidden style="text-align:center;font-size:13px;color:var(--text2)">Still loading. The connection is slow.<br><button type="button" class="btn btn-sm" style="margin-top:.8rem" onclick="location.reload()">Start over</button></div>
 </div>
 
 <!-- APP LOCK (passcode / Face ID) — covers everything until unlocked -->
@@ -1579,6 +1584,7 @@ td .btn.btn-sm i{font-size:17px}
       </div>
     </div>
     <div class="content" role="main">
+      <div class="load-error" id="load-error" role="alert" hidden><i class="ti ti-alert-triangle"></i><span id="load-error-text"></span><button type="button" class="btn btn-sm" onclick="retryLoad(this)">Retry</button></div>
 
       <!-- DASHBOARD -->
       <div id="page-dashboard" class="page active">
@@ -3181,7 +3187,7 @@ async function doResetPassword() {
 // logo) before they start invoicing. Shows once per device (localStorage flag)
 // and only when the profile still looks empty, so returning users never see it.
 function maybeShowOnboarding() {
-  if (lsGet('bk-onboard-seen')) return;
+  if (lsGet('bk-onboard-seen') || _dataLoadFailed) return;
   const setUp = (profile.address||'').trim() || (profile.phone||'').trim() || profile.logo;
   if (setUp) { lsSet('bk-onboard-seen','1'); return; }   // already configured elsewhere
   // Don't cover the app-lock screen or an open modal.
@@ -3247,6 +3253,7 @@ async function doLogout() {
   // so a signed-out session had cache.loans === undefined). Same failure mode the
   // retention test pins for deleteAccount: a hand-kept copy of the table list.
   Object.keys(cache).forEach(k => { cache[k] = []; });
+  _dataLoadFailed = false; _loadFailed = []; paintLoadError();
   document.getElementById('app').style.display = 'none';
   resetAuthView();
   document.getElementById('auth-wrap').style.display = 'flex';
@@ -3460,7 +3467,21 @@ async function confirmDeleteAccount() {
 }
 
 // ====== DATA LOADING ======
-let _dataLoadFailed = false;
+// True when ANY table failed to load; _loadFailed names them. A table that failed is not an
+// empty table: totals, invoice numbers and bank verdicts built on one are wrong.
+let _dataLoadFailed = false, _loadFailed = [];
+const LOAD_NAMES = { profiles:'settings', owner_transactions:'owner activity', store_credits:'gift cards', time_entries:'old time entries', accounts:'old accounts', jobs:'events', recurring:'recurring items' };
+// A table or column whose SQL hasn't been run yet. The app works without it, so it isn't a
+// failure. Anything else (no signal, timeout, expired session) is.
+function notMigrated(e) {
+  return !!e && (/^(42P01|42703|PGRST20[45])$/.test(e.code||'') || /does not exist|schema cache/i.test(e.message||''));
+}
+// Ask before doing anything that reads other records to get its answer right.
+function recordsReady() {
+  if (!_dataLoadFailed) return true;
+  showToast("Some records haven't loaded. Tap Retry at the top of the page first.", 'error');
+  return false;
+}
 async function loadAllData() {
   // Each query wrapped so one missing table (e.g. trips before SQL is run) can't
   // hang the whole load, AND time-boxed so a slow/unreachable Supabase surfaces
@@ -3508,21 +3529,20 @@ async function loadAllData() {
     paged(() => mine('time_entries').order('clock_in', {ascending:false}).order('id')),
     paged(() => mine('loans').order('created_at').order('id')),
   ]);
-  profile = prof.data || {};
+  if (prof.data || !prof.error || !profile.id) profile = prof.data || {};
   // Sync the hidden-sections mirror from the (durable) profile, then hide nav tabs.
   if (Array.isArray(profile.hidden_modules)) setHiddenModulesLS(profile.hidden_modules);
   applyModuleVisibility();
-  cache.customers = customers.data || [];
-  cache.invoices = invoices.data || [];
-  cache.expenses = expenses.data || [];
-  cache.accounts = accounts.data || [];
-  cache.trips = trips.data || [];
-  cache.recurring = recurring.data || [];
-  cache.jobs = jobs.data || [];
-  cache.owner_transactions = ownerTx.data || [];
-  cache.store_credits = storeCredits.data || [];
-  cache.time_entries = timeEntries.data || [];
-  cache.loans = loans.data || [];
+  const loaded = { customers, invoices, expenses, accounts, trips, recurring, jobs, owner_transactions: ownerTx, store_credits: storeCredits, time_entries: timeEntries, loans };
+  // On a failed RE-load, what this device already had beats an empty or half list.
+  Object.keys(loaded).forEach(t => { const x = loaded[t]; if (!x.error || !cache[t].length) cache[t] = x.data || []; });
+  // Worked out before anything below can write on the strength of these lists.
+  // PGRST116 is "no profile row", which is just a brand-new account.
+  const badLoad = e => !!e && !notMigrated(e) && e.code !== 'PGRST116';
+  _loadFailed = Object.keys(loaded).filter(t => badLoad(loaded[t].error));
+  if (badLoad(prof.error)) _loadFailed.unshift('profiles');
+  _dataLoadFailed = _loadFailed.length > 0;
+  paintLoadError();
 
   // Warm the connected-bank list app-wide (fire-and-forget) so the "Paid from"
   // pickers on the Expense / Invoice / Bill forms render on a fresh launch,
@@ -3533,16 +3553,7 @@ async function loadAllData() {
   // and fire-and-forget (writes only when it finds new tags to add).
   migrateReconTags();
 
-  // Detect a real "couldn't reach Supabase" failure so the app can tell the user
-  // instead of silently showing an empty ledger. A missing table or a brand-new
-  // account with no profile row still returns an error per-query, so only flag
-  // when it looks like a connection/timeout problem: the profile query timed out
-  // or failed on the network, OR every single query errored at once.
-  const results = [prof, customers, invoices, expenses, accounts, trips, recurring, jobs, ownerTx, storeCredits, timeEntries];
-  const netErr = (e) => !!e && (e._timeout || /fetch|network|load failed|timeout/i.test(e.message||''));
-  _dataLoadFailed = netErr(prof.error) || results.every(r => r && r.error);
-  if (_dataLoadFailed) showDataLoadError();
-  else await migrateInvoiceNumbers();   // normalize any YYYYNN → YYNN before rendering
+  if (!_dataLoadFailed) await migrateInvoiceNumbers();   // normalize any YYYYNN → YYNN before rendering
 }
 
 // ── Concurrency-safe writes to the COLLECTION-shaped jsonb columns on `profiles` ──
@@ -3562,15 +3573,18 @@ async function loadAllData() {
 // not atomic — PostgREST gives us no transaction — but it collapses the conflict
 // window from "as long as this tab has been open" to a single round trip.
 //
-// A missing column or an offline device falls back to the local copy, so the app
-// still works before a migration has been run (same contract as safe()).
+// A missing column falls back to the local copy, so the app still works before a
+// migration has been run. A read that FAILED returns the error and writes nothing.
 async function updateProfileJson(col, apply, empty) {
   let base = profile ? profile[col] : null;
   if (currentUser) {
     try {
       const { data, error } = await sb.from('profiles').select(col).eq('id', currentUser.id).single();
+      // Couldn't read the latest copy → don't write. Falling back to this device's copy here
+      // put a stale column over whatever the other device had saved.
+      if (error && !notMigrated(error) && error.code !== 'PGRST116') return { next: base, error };
       if (!error && data && data[col] != null) base = data[col];
-    } catch (e) { /* offline / not migrated → keep the local copy as the base */ }
+    } catch (e) { return { next: base, error: e }; }
   }
   const start = base == null ? (empty === undefined ? {} : empty)
                              : JSON.parse(JSON.stringify(base));
@@ -3603,18 +3617,25 @@ function mergeListEdit(base, next, fresh, key) {
   }
   return out;
 }
-// Non-blocking banner: the app still opens with whatever loaded, but the user
-// gets a clear reason + a one-tap retry instead of a mystery blank screen.
-function showDataLoadError() {
-  // Re-draw the page the user is ACTUALLY on. This used to re-render the Dashboard
-  // unconditionally, so retrying from Invoices (or any other tab) reloaded the data
-  // and then left the empty list sitting there — the retry looked like it failed.
-  const retry = async () => { showToast('Reconnecting…'); await loadAllData(); if (!_dataLoadFailed) { rerenderCurrentView(); showToast('Loaded','success'); } };
-  const t = document.getElementById('toast');
-  if (t) { t.innerHTML = "Couldn't reach the server — check your connection. <a href=\"#\" id=\"reload-data-link\" style=\"color:#fff;text-decoration:underline\">Retry</a>"; t.className='toast show error';
-    if (_toastTimer) clearTimeout(_toastTimer); _toastTimer = setTimeout(()=>{ t.className='toast'; _toastTimer=null; }, 8000);
-    const a = document.getElementById('reload-data-link'); if (a) a.onclick = (e)=>{ e.preventDefault(); retry(); };
-  }
+// The app still opens with whatever loaded, under a banner that stays until the rest does.
+// It names what's missing: with only expenses gone, Home showed every dollar of revenue as profit.
+function paintLoadError() {
+  const el = document.getElementById('load-error'); if (!el) return;
+  el.hidden = !_dataLoadFailed;
+  if (!_dataLoadFailed) return;
+  const n = _loadFailed.map(t => LOAD_NAMES[t] || t);
+  document.getElementById('load-error-text').textContent = n.length > 4
+    ? "Couldn't load your records. Check your connection."
+    : `Couldn't load your ${n.length > 1 ? n.slice(0,-1).join(', ') + ' and ' + n[n.length-1] : n[0]}. Totals may be wrong until this loads.`;
+}
+async function retryLoad(btn) {
+  btn.disabled = true; btn.textContent = 'Loading…';
+  try {
+    await loadAllData();
+    await processRecurring();   // held back while anything was missing
+    rerenderCurrentView(); refreshNotifBadge();
+    if (_dataLoadFailed) showToast("Still couldn't load everything", 'error'); else showToast('Loaded', 'success');
+  } finally { btn.disabled = false; btn.textContent = 'Retry'; }
 }
 
 // ====== NAVIGATION ======
@@ -4706,7 +4727,7 @@ function nextEstimateNumber() {
   return 'EST-' + yy + String(max+1).padStart(2,'0');
 }
 function openEstimateModal() {
-  openInvoiceModal();
+  if (openInvoiceModal() === false) return;
   setEstimateForm(true);
   document.getElementById('inv-modal-title').textContent = 'New estimate';
   document.getElementById('inv-number').value = nextEstimateNumber();
@@ -4736,6 +4757,9 @@ function invoiceNumberClash(number, id) {
 }
 
 function openInvoiceModal(inv) {
+  // Its number, its billed expenses and its trip all come from lists that must be complete:
+  // saving a form opened without its expenses would delete them.
+  if (!recordsReady()) return false;
   _recPairInv = null;      // only buildInvoiceFromTxn re-arms this after opening
   const sel = document.getElementById('inv-customer');
   sel.innerHTML = '<option value="">Select customer...</option>' + cache.customers.map(c=>`<option value="${c.id}">${escHtml(c.name)}</option>`).join('');
@@ -5075,9 +5099,19 @@ async function syncInvoiceExpenses(invId, inv, cust) {
   return failed;
 }
 
+// What goes with these invoices, in words, for the question asked before deleting them.
+function alsoDeleted(ids) {
+  const has = x => ids.includes(x.invoice_id), ex = (cache.expenses||[]).filter(has), tr = (cache.trips||[]).filter(has).length;
+  const rc = ex.filter(e => e.receipt_path).length, n = (c, w) => `${c} ${w}${c === 1 ? '' : 's'}`;
+  const parts = [];
+  if (ex.length) parts.push(`${n(ex.length, 'customer expense')} (${fmt(ex.reduce((s, e) => s + (parseFloat(e.amount)||0), 0))}${rc ? ', with ' + n(rc, 'receipt photo') : ''})`);
+  if (tr) parts.push(n(tr, 'mileage trip'));
+  return parts.length ? `\n\nThis also deletes ${parts.join(' and ')}.` : '';
+}
 async function deleteInvoice(id) {
   const isEst = isEstimate(cache.invoices.find(i=>i.id===id));
-  if (!confirm(isEst ? 'Delete this estimate?' : 'Delete this invoice?')) return;
+  if (!recordsReady()) return;
+  if (!confirm((isEst ? 'Delete this estimate?' : 'Delete this invoice?') + alsoDeleted([id]))) return;
   const {error} = await sb.from('invoices').delete().eq('id',id);
   if (error) { showToast(error.message,'error'); return; }
   cache.invoices = cache.invoices.filter(i=>i.id!==id);
@@ -5660,7 +5694,7 @@ async function saveCustomer() {
 // you forgot to set) and never overwrite a paid invoice that already has a real
 // distance. Returns the count of invoices changed.
 async function propagateCustomerMiles(cust) {
-  if (!cust || !cust.id) return 0;
+  if (!cust || !cust.id || !recordsReady()) return 0;   // a trip it can't see would be logged twice
   const perTrip = (parseFloat(cust.miles)||0) * 2;   // one-way × 2 = round trip
   let count = 0;
   for (const inv of (cache.invoices||[])) {
@@ -5685,6 +5719,7 @@ async function propagateCustomerMiles(cust) {
 // × 2 × trips, including paid invoices, and recreate each linked mileage-log trip.
 // Use after editing customer one-way distances (and after deleting old log trips).
 async function rebuildAllMileage() {
+  if (!recordsReady()) return;
   if (!confirm('Rebuild mileage on EVERY invoice from each customer’s one-way miles (× 2 for the round trip × trips)?\n\nThis overwrites mileage on all invoices — including paid ones — and recreates their mileage-log trips.')) return;
   let count = 0, failed = 0;
   for (const inv of (cache.invoices||[])) {
@@ -7257,7 +7292,8 @@ async function bulkEditApply(){
 async function bulkDelete(){
   if (!_bulkMode || !_bulkSel.size){ showToast('Tap some rows to select them first','error'); return; }
   const kind=_bulkMode, ids=[..._bulkSel], n=ids.length;
-  if (!confirm(`Delete ${n} ${kind==='expenses'?'expense':'invoice'}${n===1?'':'s'}? This can't be undone.`)) return;
+  if (!recordsReady()) return;
+  if (!confirm(`Delete ${n} ${kind==='expenses'?'expense':'invoice'}${n===1?'':'s'}? This can't be undone.` + (kind==='invoices' ? alsoDeleted(ids) : ''))) return;
   try {
     if (kind==='expenses'){
       const dels = cache.expenses.filter(e=>_bulkSel.has(e.id));
@@ -7829,6 +7865,7 @@ async function saveExpense() {
   const row = {user_id:currentUser.id,date:document.getElementById('exp-date').value,vendor:document.getElementById('exp-vendor').value,category:document.getElementById('exp-category').value,amount:parseFloat(document.getElementById('exp-amount').value)||0,method:document.getElementById('exp-method').value,description:document.getElementById('exp-desc').value,reimbursed:document.getElementById('exp-reimbursed').checked,invoice_id:invLink};
   if (!row.vendor) { showToast('Vendor is required','error'); return; }
   if (!row.date) { showToast('Pick a date','error'); return; }
+  if (document.getElementById('exp-amount').value.trim() === '') { showToast('Enter the amount','error'); return; }
   const giftSel = document.getElementById('exp-gift'), gift = giftSel.value, wasGift = id ? giftIdOf(recBankFor('e:'+id)) : '';
   if (gift && cents(row.amount) > cents(giftLeft(gift, id)) && !confirm(`Only ${fmt(giftLeft(gift, id))} is left on this gift card, and this expense is ${fmt(row.amount)}. Save it anyway?`)) return;
   const before = id ? {...(cache.expenses.find(e=>e.id===id)||{})} : {};
@@ -7846,15 +7883,15 @@ async function saveExpense() {
     const up = await sb.storage.from('receipts').upload(path, f, { upsert:false, contentType:f.type||'image/jpeg' });
     if (up.error) { showToast('Receipt upload failed: '+up.error.message,'error'); return; }
     row.receipt_path = path;
-    if (id) removeReceipts([cache.expenses.find(e=>e.id===id)]);   // the photo being replaced/cleared
   } else if (pendingReceiptRemove) {
     row.receipt_path = null;
-    if (id) removeReceipts([cache.expenses.find(e=>e.id===id)]);   // the photo being replaced/cleared
   }
   let err, newId=null;
   if (id) { const r=await sb.from('expenses').update(row).eq('id',id); err=r.error; if(!err){const idx=cache.expenses.findIndex(e=>e.id===id);cache.expenses[idx]={...cache.expenses[idx],...row};} }
   else { const r=await sb.from('expenses').insert(row).select().single(); err=r.error; if(!err){cache.expenses.unshift(r.data); newId=r.data.id;} }
-  if (err) { showToast(err.message,'error'); return; }
+  if (err) { if (pendingReceiptFile) removeReceipts([row]); showToast(err.message,'error'); return; }   // Save again uploads it afresh
+  // The replaced or cleared photo goes only now: deleted before the save, a failed save lost it.
+  if (pendingReceiptFile || pendingReceiptRemove) removeReceipts([before]);
   // Tag which bank account this expense reconciles with (multi-bank only).
   const efp = 'e:'+(id||newId);
   if (gift) await setReconBank(efp, 'gift:'+gift);
@@ -7913,6 +7950,7 @@ async function deleteExpense(id) {
 }
 
 async function recomputeInvoiceTotals(invId) {
+  if (_dataLoadFailed) { showToast("The linked invoice's total wasn't updated, because some records haven't loaded. Open that invoice and save it once they have.", 'error'); return; }
   const inv = (cache.invoices||[]).find(i=>i.id===invId);
   if (!inv) return;
   const lineSub = (inv.lines||[]).reduce((s,l)=>s+parseFloat(l.amount||0),0);
@@ -8021,6 +8059,9 @@ async function genOneRecurring(rec, dstr) {
 // On launch: generate every active template that's due (catching up missed periods).
 async function processRecurring() {
   let count = 0;
+  // A missing invoice list would hand out numbers already used. Nothing is skipped: next_date
+  // stays put, and Retry (or the next launch) catches up.
+  if (_dataLoadFailed) return 0;
   // A switched-off section must not keep filling up behind the user's back: an
   // auto-posted expense, a generated draft invoice or a logged trip would be
   // invisible until the section came back on. The schedule is left alone (next_date
@@ -8191,6 +8232,7 @@ async function saveRecurring() {
   } else {
     data = {vendor:document.getElementById('recur-exp-vendor').value,category:document.getElementById('recur-exp-category').value,amount:parseFloat(document.getElementById('recur-exp-amount').value)||0,method:document.getElementById('recur-exp-method').value,description:document.getElementById('recur-exp-desc').value};
     if (!data.vendor) { showToast('Vendor is required','error'); return; }
+    if (!data.amount) { showToast('Enter the amount','error'); return; }
   }
   // The day this schedule was set for, so a short month doesn't move it for good (see
   // advanceDate). Left alone when the date wasn't touched: next_date may be reading
@@ -8947,7 +8989,7 @@ function debugDump(comps, raw, yr, meta) {
 let _debugBusy = false;
 async function makeDebugFile(bank) {
   if (_debugBusy) return;
-  if (_dataLoadFailed) { showToast('Your records have not loaded. Reconnect, then try again.','error'); return; }
+  if (!recordsReady()) return;
   _debugBusy = true; showToast('Collecting a year of transactions…');
   try {
     // In January the year worth looking at is the one that just ended. The month before it
@@ -10625,7 +10667,7 @@ function buildInvoiceFromTxn(idx) {
   const amt = parseFloat(t.amount)||0;
   if (!(amt > 0)) { showToast('Use this on a deposit (money in).', 'error'); return; }
   const when = t.date || today();
-  openInvoiceModal();
+  if (openInvoiceModal() === false) return;
   document.getElementById('inv-date').value = when;
   document.getElementById('inv-due').value = when;          // already paid; nothing is owed
   document.getElementById('inv-status').value = 'paid';
@@ -11876,7 +11918,7 @@ async function assignRecBank(fp, itemId) {
 const _monthLeft = {};
 function leftIn(comp) { return comp.onBankOnly.length + comp.inRecordsOnly.length; }
 function setAuditResult(key, monthKey, passed, left) {
-  if (!monthKey) return null;
+  if (!monthKey || _dataLoadFailed) return null;   // a verdict against half the books is no verdict
   if (left != null) _monthLeft[key + '|' + monthKey] = left;
   // Never stamp a month that hasn't happened. The neighbour re-stamp reaches one
   // month past the one being viewed, which for the current month is the future —
@@ -12772,19 +12814,24 @@ new MutationObserver(muts => {
 // ====== BOOT ======
 async function boot() {
   refreshSignupGate();   // fire-and-forget; the tab stays hidden until it answers
-  // Safety: always hide loading after 6 seconds no matter what
+  // Still waiting after 6 seconds. Signed in: say it's slow and keep waiting (each table gives
+  // up by itself at 20s). Only someone with no session yet gets the sign-in screen; showing it
+  // to everyone told a signed-in owner on weak signal that they'd been signed out.
   setTimeout(()=>{
     const ls = document.getElementById('loading-screen');
-    if (ls && ls.style.display !== 'none') {
-      ls.style.display = 'none';
-      document.getElementById('auth-wrap').style.display = 'flex';
-    }
+    if (!ls || ls.style.display === 'none') return;
+    if (currentUser) { document.getElementById('loading-slow').hidden = false; return; }
+    ls.style.display = 'none';
+    document.getElementById('auth-wrap').style.display = 'flex';
   }, 6000);
-  const hide = ()=>{ document.getElementById('loading-screen').style.display='none'; };
+  const hide = ()=>{ document.getElementById('loading-screen').style.display='none'; document.getElementById('loading-slow').hidden = true; };
   try {
     const {data:{session}} = await sb.auth.getSession();
     if (session) {
       currentUser = session.user;
+      // The session can turn up after the timer above already gave up on it.
+      document.getElementById('auth-wrap').style.display='none';
+      document.getElementById('loading-screen').style.display='flex';
       if (await mfaChallengeNeeded()) { hide(); showMfaChallenge(); return; }
       await loadAllData();
       await processRecurring();
