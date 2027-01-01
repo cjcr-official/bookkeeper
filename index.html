@@ -8927,16 +8927,17 @@ async function makeBackup() {
 }
 // Its own tap: a phone only opens the share sheet straight after one, and collecting the
 // records takes longer than that allows.
-async function saveBackupFile() {
-  const f = _backupFile; if (!f) return;
+async function saveBackupFile() { if (_backupFile && await saveFile(_backupFile)) noteBackup(); }
+// False only when the owner backed out of the share sheet.
+async function saveFile(f) {
   if (navigator.canShare && navigator.canShare({ files:[f] })) {
-    try { await navigator.share({ files:[f] }); return noteBackup(); }
-    catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ files:[f] }); return true; }
+    catch (e) { if (e && e.name === 'AbortError') return false; }
   }
   const a = document.createElement('a'), url = URL.createObjectURL(f);
   a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  noteBackup();
+  return true;
 }
 function noteBackup() { try { localStorage.setItem('bk-last-backup', today()); } catch(_) {} showToast('Backup saved','success'); paintBackupStatus(); }
 function paintBackupStatus() {
@@ -8957,6 +8958,91 @@ async function copyErrorLog() {
   try { await navigator.clipboard.writeText(text); showToast('Copied','success'); } catch(_) { showToast('Could not copy on this device','error'); }
 }
 
+// ====== DEBUG FILE ======
+// One text file that explains why the bank and the books moved by different amounts over a
+// year: every bank line, what it is matched to, and every record that one side counted and
+// the other didn't. Read-only. It saves nothing and stamps no month.
+// `comps` is {month: reconciled month}, already arbitrated; `raw` the lines as the bank sent them.
+function debugDump(comps, raw, yr, meta) {
+  const c2 = v => Math.round((parseFloat(v)||0)*100)/100, m = v => (v < 0 ? '-' : '') + Math.abs(c2(v)).toFixed(2);
+  const inY = d => String(d||'').slice(0,4) === yr;
+  // A bank's own wording can carry a whole account number.
+  const tx = v => String(v == null ? '' : v).replace(/\s+/g,' ').replace(/\|/g,'/').replace(/\d{7,}/g, n => '…' + n.slice(-4)).trim();
+  const row = (...a) => a.map(tx).join(' | ');
+  const recs = new Map(), get = (fp, o) => recs.get(fp) || (recs.set(fp, { fp, counted:0, cleared:0, on:[], ...o }), recs.get(fp));
+  Object.values(comps).forEach(c => c.recs.forEach(x => get(x.fp, { date:x.date, kind:x.kind, label:x.label, amount:x.amount })));
+  // What the year's profit and owner activity count, by the same rules as Home.
+  const idx = reimbursedByInvoice(); let rev = 0, exp = 0, own = 0;
+  (cache.invoices||[]).forEach(i => {
+    const fp = 'p:' + i.id, paid = effectiveStatus(i) === 'paid';
+    if (!recs.has(fp) && !(paid && inY(i.date))) return;
+    const r = get(fp, { date:i.date, kind:'Payment', label:'Invoice ' + (i.number||'') + ' — ' + (i.customer_name||''), amount:0 });
+    r.note = 'invoice dated ' + i.date + ', ' + effectiveStatus(i) + ', total ' + m(i.total) + (idx.get(i.id) ? ', passed-through costs ' + m(idx.get(i.id)) : '') + (r.amount ? '' : ', NO PAYMENT RECORDED');
+    if (paid && inY(i.date)) { r.counted = c2(invoiceRevenue(i, idx)); rev += r.counted; }
+  });
+  (cache.expenses||[]).forEach(e => { const r = recs.get('e:' + e.id); if (!r) return;
+    r.note = tx([e.category, e.description, e.reimbursed ? 'reimbursed' : '', e.invoice_id ? 'on invoice ' + (((cache.invoices||[]).find(i => i.id === e.invoice_id)||{}).number || '?') : ''].filter(Boolean).join(', '));
+    if (!e.reimbursed && inY(e.date)) { r.counted = -c2(e.amount); exp -= r.counted; } });
+  (cache.owner_transactions||[]).forEach(o => { const r = recs.get('o:' + o.id); if (r && inY(o.date)) { r.counted = c2(r.amount); own += r.counted; } });
+  let edited = 0, washed = 0, off = 0, loose = 0; const lines = [], looseRows = [], offRows = [];
+  Object.keys(comps).sort().forEach(mk => {
+    const c = comps[mk], what = {};
+    c.matched.forEach((g, gi) => {
+      const ts = g.tIdxs.map(i => c.txns[i]), rs = g.rIdxs.map(i => c.recs[i]), y = ts.some(t => inY(t.date));
+      const gap = c2(ts.reduce((s,t) => s + t.amount, 0) - rs.reduce((s,r) => s + r.amount, 0));
+      rs.forEach(x => { const r = recs.get(x.fp); r.on.push(ts[0].date); if (y) r.cleared += x.amount; });
+      const says = (g.manualIdx != null ? 'LINKED: ' : 'auto: ') + rs.map(x => x.label + ' (' + x.date + ', ' + m(x.amount) + ')').join(' + ') + (ts.length > 1 ? ' [one of ' + ts.length + ' lines, group ' + mk + '-' + gi + ']' : '');
+      g.tIdxs.forEach(i => { what[i] = says; });
+      if (y && Math.abs(gap) > 0.005) { off += gap; offRows.push(row(ts[0].date, m(gap), ts.map(t => t.description + ' ' + m(t.amount)).join(' + '), says)); }
+    });
+    c.txns.forEach((t, i) => {
+      const y = inY(t.date), w = !what[i] && t.washId;
+      if (y) { edited += t.amount; if (w) washed += t.amount; else if (!what[i]) { loose += t.amount; looseRows.push(row(t.date, m(t.amount), t.description)); } }
+      lines.push(row(t.date, m(t.amount), t.description, what[i] || (w ? 'WASH' : '*** NOTHING ***')));
+    });
+    c.skippedRecs.forEach(x => { const r = recs.get(x.fp); if (x.inP) r.aside = mk; });
+  });
+  const net = raw.filter(t => inY(t.date)).reduce((s,t) => s + (parseFloat(t.amount)||0), 0), books = rev - exp + own;
+  const all = [...recs.values()].sort((a,b) => String(a.date||'').localeCompare(String(b.date||'')));
+  const show = r => row(r.date, r.kind, m(r.amount), r.label, 'counted ' + m(r.counted), 'bank ' + m(r.cleared), r.on.length ? 'cleared ' + r.on.join(' & ') : 'never cleared here',
+    [r.note, r.on.length > 1 ? 'MATCHED TWICE' : '', r.aside ? 'set aside in ' + r.aside : '', recBankFor(r.fp) && recBankFor(r.fp) !== meta.bank ? 'belongs to ' + bankDisplayName(recBankFor(r.fp)) : ''].filter(Boolean).join('; '));
+  const diff = all.filter(r => Math.abs(r.cleared - r.counted) > 0.005), sum = diff.reduce((s,r) => s + r.cleared - r.counted, 0);
+  const sec = (t, rows) => ['', '== ' + t + ' (' + rows.length + ') ==', ...(rows.length ? rows : ['none'])];
+  return ['BOOKKEEPER DEBUG FILE for ' + yr, 'Made ' + meta.at + ', version ' + meta.v, 'Bank: ' + tx(meta.name), 'Accounts in this link: ' + (meta.accounts.map(a => tx([a.name, a.subtype, a.mask].filter(Boolean).join(' '))).join('; ') || 'not given'),
+    'Bank lines from ' + meta.from + ' to ' + meta.to + ': ' + raw.length + ', plus ' + meta.pending.length + ' pending (not counted)',
+    'Records on this device: ' + ['invoices','expenses','owner_transactions','store_credits'].map(k => k + ' ' + (cache[k]||[]).length).join(', '),
+    '', '== ' + yr + ' IN SHORT ==',
+    'Bank moved by            ' + m(net), 'Books say                ' + m(books) + '   (revenue ' + m(rev) + ', expenses -' + m(exp) + ', owner ' + m(own) + ')', 'Difference               ' + m(net - books),
+    'Made up of:', '  1 records one side counted and the other did not  ' + m(sum), '  2 bank lines matched to nothing                   ' + m(loose), '  3 matches that do not add up                      ' + m(off), '  4 washes                                          ' + m(washed), '  5 bank amounts changed by hand                    ' + m(net - edited),
+    'Left over (should be 0)  ' + m(net - books - sum - loose - off - washed - (net - edited)),
+    ...sec('1 RECORDS ONE SIDE COUNTED AND THE OTHER DID NOT: date | kind | amount | record | counted in ' + yr + ' | cleared the bank in ' + yr + ' | when | notes', diff.map(show)),
+    ...sec('2 BANK LINES MATCHED TO NOTHING', looseRows), ...sec('3 MATCHES THAT DO NOT ADD UP: date | bank minus records | bank | records', offRows),
+    ...sec('PENDING', meta.pending.map(t => row(t.date, m(t.amount), t.description))),
+    ...sec('EVERY BANK LINE: date | amount | bank wording | matched to', lines), ...sec('EVERY RECORD', all.map(show))].join('\n') + '\n';
+}
+let _debugBusy = false;
+async function makeDebugFile(bank) {
+  if (_debugBusy) return;
+  if (_dataLoadFailed) { showToast('Your records have not loaded. Reconnect, then try again.','error'); return; }
+  _debugBusy = true; showToast('Collecting a year of transactions…');
+  try {
+    // In January the year worth looking at is the one that just ended. The month before it
+    // comes too, because a December record can clear in January.
+    const now = today().slice(0,7), yr = shiftMonthKey(now, -1).slice(0,4), from = (+yr - 1) + '-12', span = [];
+    for (let k = from; k <= now; k = shiftMonthKey(k, 1)) span.push(k);
+    const data = await plaidFetch('/plaid/transactions', { method:'POST', body: JSON.stringify({ item_id: bank, start_date: from + '-01', end_date: today() }) });
+    const raw = data.transactions || [], comps = {};
+    span.forEach(k => { comps[k] = reconcileMatch(buildPlaidStmt(k, { transactions: raw.filter(t => (t.date||'').slice(0,7) === k), pending: [] }, bank), null); });
+    span.forEach(k => { const nb = {}; adjMonths(k).forEach(x => { if (comps[x]) nb[x] = comps[x]; }); resolveDoubleClaims(comps[k], nb); });
+    const text = debugDump(comps, raw, yr, { bank, name: bankDisplayName(bank), accounts: data.accounts || [], pending: data.pending || [], from: from + '-01', to: today(), at: new Date().toLocaleString('en-US'), v: lsGet('bk-installed-version') || '?' });
+    const file = new File([text], `bookkeeper-debug-${yr}.txt`, { type:'text/plain' });
+    if (document.querySelector('.modal-overlay.open')) { showToast('The debug file is ready, but something else is open. Close it and run it again.','error'); return; }
+    // Its own tap, like the backup: a phone opens the share sheet only straight after one.
+    openSheet('Debug file is ready', [{ icon:'ti-download', label:'Save the file', sub:'It has customer names and amounts in it. Share it only with someone helping you.', run: async () => { if (await saveFile(file)) showToast('Debug file saved','success'); } }]);
+  } catch (e) { console.error(e); showToast(e && (e.data || /fetch|network|connection/i.test(e.message||'')) ? plaidErrMsg(e) : 'The debug file could not be made: ' + ((e && e.message) || 'unknown problem'), 'error'); }
+  finally { _debugBusy = false; }
+}
+
 // Everything that changes a bank link, behind one button. Disconnect used to sit right
 // beside Reconnect on the card, the same size, one thumb-width from ending the link.
 function openBankMenu(itemId) {
@@ -8965,6 +9051,7 @@ function openBankMenu(itemId) {
     { icon: 'ti-pencil', label: 'Rename', sub: 'A name to tell your accounts apart', run: () => renameBank(itemId) },
     { icon: 'ti-refresh', label: 'Reconnect', sub: 'Fixes missing transactions or an expired sign-in', run: () => plaidReconnect(itemId) },
     { icon: 'ti-plus', label: 'Add another bank', sub: 'Link a second account', run: () => plaidConnect() },
+    { icon: 'ti-file-text', label: 'Make a debug file', sub: 'A year of transactions and what each is matched to', run: () => makeDebugFile(itemId) },
     { icon: 'ti-unlink', label: 'Disconnect', sub: 'Stops bank access for this account', danger: true, run: () => plaidDisconnect(itemId) },
   ]);
 }

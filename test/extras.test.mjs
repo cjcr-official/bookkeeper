@@ -95,5 +95,33 @@ await test('the problem log keeps where it failed and drops what was in it', asy
   box.e = '{bad'; assert.deepEqual(f.readErrors(), []);
 });
 
+await test('the debug file accounts for every cent between the bank and the books', () => {
+  const inv = (id, number, date, total, paid_date, x = {}) => ({ id, number, customer_name: 'C' + id, date, total, status: 'paid', amount_paid: total, paid_date, ...x });
+  const cache = {
+    invoices: [inv('1', '2502', '2025-12-31', 500, '2026-01-06'), inv('2', '2601', '2026-01-05', 30, '2026-01-06'), inv('3', '2602', '2026-03-01', 145, '2026-03-02'), inv('4', '2603', '2026-04-01', 70, null, { amount_paid: 0 })],
+    expenses: [{ id: '1', date: '2026-03-01', vendor: 'UPS', amount: 100, reimbursed: true, invoice_id: '3' }, { id: '2', date: '2026-02-01', vendor: 'Cash buy', amount: 20 }, { id: '3', date: '2026-02-03', vendor: 'Parts', amount: 50 }],
+    owner_transactions: [{ id: '1', date: '2026-02-09', kind: 'draw', amount: 200 }, { id: '2', date: '2025-12-08', kind: 'draw', amount: 1000 }], store_credits: [], loans: [] };
+  const rec = (fp, kind, date, amount, label) => ({ fp, kind, date, amount, label });
+  const recs = [rec('p:1', 'Payment', '2026-01-06', 500, 'Invoice 2502'), rec('p:2', 'Payment', '2026-01-06', 30, 'Invoice 2601'), rec('p:3', 'Payment', '2026-03-02', 145, 'Invoice 2602'),
+    rec('e:1', 'Expense', '2026-03-01', -100, 'UPS'), rec('e:2', 'Expense', '2026-02-01', -20, 'Cash buy'), rec('e:3', 'Expense', '2026-02-03', -50, 'Parts'), rec('o:1', 'Owner draw', '2026-02-09', -200, 'Draw'), rec('o:2', 'Owner draw', '2025-12-08', -1000, 'Draw')];
+  const T = (date, description, amount, x) => ({ date, description, amount, ...x });
+  const comp = (txns, matched) => ({ txns, recs, matched, skippedRecs: [] });
+  const comps = {
+    '2025-12': comp([T('2025-12-08', 'TO SAVINGS', -1000)], [{ tIdxs: [0], rIdxs: [7] }]),
+    '2026-01': comp([T('2026-01-06', 'DEPOSIT 123456789012', 530)], [{ tIdxs: [0], rIdxs: [0, 1], manualIdx: 0 }]),
+    '2026-02': comp([T('2026-02-03', 'PARTS', -52), T('2026-02-09', 'X6499', -200), T('2026-02-10', 'AMZ', -40, { washId: 'w' }), T('2026-02-11', 'AMZ', 40, { washId: 'w' }), T('2026-02-20', 'MYSTERY', 15)], [{ tIdxs: [0], rIdxs: [5] }, { tIdxs: [1], rIdxs: [6] }]),
+    '2026-03': comp([T('2026-03-01', 'UPS', -100), T('2026-03-02', 'DEPOSIT', 145)], [{ tIdxs: [0], rIdxs: [3] }, { tIdxs: [1], rIdxs: [2] }]) };
+  const raw = Object.values(comps).flatMap(c => c.txns).map(t => t.description === 'MYSTERY' ? { ...t, amount: 18 } : t);   // its amount was changed by hand
+  const f = load(['debugDump', 'reimbursedByInvoice', 'invoiceRevenue', 'effectiveStatus', 'isEstimate'], { cache, today, recBankFor: () => '', bankDisplayName: x => x });
+  const out = f.debugDump(comps, raw, '2026', { bank: 'A', name: 'B', accounts: [], pending: [], from: 'a', to: 'b', at: 'c', v: '1' });
+  const figure = label => parseFloat(new RegExp(label + '\\s+(-?[\\d.]+)').exec(out)[1]);
+  assert.equal(figure('Bank moved by'), 341); assert.equal(figure('Books say'), 145 - 70 - 200);
+  assert.equal(figure('Difference'), 466); assert.equal(figure('other did not'), 450); assert.equal(figure('matched to nothing'), 15);
+  assert.equal(figure('do not add up'), -2); assert.equal(figure('washes'), 0); assert.equal(figure('changed by hand'), 3);
+  assert.equal(figure('should be 0\\)'), 0);
+  assert.match(out, /Invoice 2502 \| counted 0\.00 \| bank 500\.00 \| cleared 2026-01-06/); assert.match(out, /Invoice 2603.*NO PAYMENT RECORDED/);
+  assert.ok(!/123456789012/.test(out) && /…9012/.test(out), 'an account number must not be written out whole');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
