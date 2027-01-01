@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **532** (see `version.json` — that file is the source of truth).
+Current version: **533** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1989,6 +1989,11 @@ behaviors are easy to break without noticing. What exists and must keep working:
 - **Test both phones after touching navigation, modals or the install flow.**
   An iPhone PWA has no back affordance, so an Android-breaking history bug is
   invisible on iOS. See the Android / Samsung section above.
+- **Never go back to `black-translucent` (v533).** On iOS 26 it blurs the top of the app and makes
+  the page one status bar too short (tab bar floating 59px up). The style is read when the app is
+  added to the Home Screen, so `FULL SCREEN ON iOS` in the CSS plus `fitScreen()` cover installs
+  made before. None of this reproduces in Chromium. Anything fixed above the tab bar adds
+  `var(--tab-pad)`.
 - **`hidden` loses to any author `display:` rule.** The `hidden` attribute only
   works via the UA stylesheet's `[hidden]{display:none}`, which ANY author rule
   setting `display` beats. `.bulk-bar{display:flex}` made the bulk bar permanently

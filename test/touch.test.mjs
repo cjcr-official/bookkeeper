@@ -123,5 +123,18 @@ test('form controls are not blocked from the browser\'s own touch handling', () 
   eq(bad, [], 'touch-action was applied to text inputs — breaks the crop slider drag');
 });
 
+test('the installed iPhone app fills the screen (v533)', () => {
+  eq(/status-bar-style" content="default"/.test(src), true, 'black-translucent brings back the blur and the short page');
+  const fn = src.match(/^function fitScreen\(\) \{[\s\S]*?\n\}/m)[0];
+  const run = (inset, inner, pos = 'fixed') => { let on;
+    new Function('window', 'document', 'screen', 'getComputedStyle', fn + ';fitScreen()')({ innerHeight: inner, innerWidth: 430 },
+      { body: {}, documentElement: { classList: { toggle: (c, v) => { on = v; } } } }, { height: 932 }, () => ({ position: pos, height: inset + 'px' }));
+    return on; };
+  eq(run(59, 873), true, 'left short: the strip has to join the tab bar');
+  eq(run(59, 932), false, 'full height: keep room for the home indicator');
+  eq(run(0, 873), false, 'default style: shorter than the screen is normal');
+  eq(run(0, 700, 'static'), false, 'a browser tab');
+});
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);
