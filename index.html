@@ -505,6 +505,7 @@ h1,h2,h3{font-weight:700;letter-spacing:-.3px}
 div.st-bank{cursor:default;border-color:transparent;background:transparent;padding-left:.2rem;font-size:16px;color:var(--text)}
 .st-ico-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;padding:0;border:none;border-radius:var(--radius-sm);background:transparent;color:var(--text2);font-size:20px;cursor:pointer}
 @media(hover:hover){.st-ico-btn:hover{background:var(--bg2)}}
+#modal-expense.is-gift #exp-recon-bank-group{display:none!important}
 .st-ico-btn[disabled]{opacity:.25;cursor:default;background:none}
 .yr-row{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:-.4rem -.6rem .35rem 0;font-size:13px;font-weight:600;color:var(--text2)}
 .yr-row:has(.yr-nav:empty){display:none}
@@ -2393,6 +2394,7 @@ td .btn.btn-sm i{font-size:17px}
       </div>
       <div class="form-group"><label>Merchant</label><input id="sc-merchant" type="text" placeholder="Amazon, Home Depot, …"></div>
       <div class="form-group"><label>Note</label><input id="sc-note" type="text" placeholder="optional"></div>
+      <div id="sc-uses"></div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('modal-store-credit')">Cancel</button>
@@ -2645,6 +2647,10 @@ td .btn.btn-sm i{font-size:17px}
            already gone, and having two "account" fields was just confusing. -->
       <div class="form-group" id="exp-recon-bank-group" style="display:none"><label>Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears — sets its categories)</span></label>
         <select id="exp-recon-bank" onchange="onExpBankChange()"></select>
+      </div>
+      <div class="form-group" id="exp-gift-group" style="display:none"><label>Paid with a gift card?</label>
+        <select id="exp-gift" onchange="onExpGiftChange()"></select>
+        <div id="exp-gift-hint" style="display:none;font-size:13px;color:var(--text3);margin-top:.4rem">Enter only the part the gift card paid. Anything your bank paid is its own expense.</div>
       </div>
       <div class="form-group"><label>Description <span style="color:var(--text3);font-weight:400;font-size:12px">(optional)</span></label><textarea id="exp-desc" rows="2"></textarea></div>
       <div class="form-group"><label>Receipt</label>
@@ -7802,6 +7808,53 @@ async function viewReceipt(path) {
   window.open(data.signedUrl, '_blank');
 }
 
+// ====== PAID WITH A GIFT CARD ======
+// An expense a gift card paid for never reaches the bank. It's tagged like any other
+// expense that clears somewhere else: recon_bank holds 'gift:<store credit id>' where a bank
+// would hold its item_id, so the matcher leaves it alone with no rule of its own. What's
+// left on a card is worked out from the expenses tagged to it, never stored.
+function giftIdOf(tag) { return String(tag||'').startsWith('gift:') ? String(tag).slice(5) : ''; }
+function giftUses(id) { return (cache.expenses||[]).filter(e => recBankFor('e:'+e.id) === 'gift:'+id); }
+function giftLeft(id, exceptExp) {
+  const c = (cache.store_credits||[]).find(x => x.id === id); if (!c) return 0;
+  return cents((parseFloat(c.amount)||0) - giftUses(id).filter(e => e.id !== exceptExp).reduce((n,e) => n + (parseFloat(e.amount)||0), 0)) + 0;   // + 0: an empty card is $0.00, never "-$0.00"
+}
+function giftLabel(c, exceptExp) { return `${c.merchant||'Gift card'} · ${fmt(giftLeft(c.id, exceptExp))} left`; }
+function renderGiftPicker(expId) {
+  const sel = document.getElementById('exp-gift'), cards = isModuleHidden('statements') ? [] : (cache.store_credits||[]);
+  const cur = expId ? giftIdOf(recBankFor('e:'+expId)) : '';
+  document.getElementById('exp-gift-group').style.display = cards.length ? '' : 'none';
+  // Not drawn = no options, and saveExpense then leaves the tag alone.
+  sel.innerHTML = cards.length ? '<option value="">No</option>' + cards.map(c => `<option value="${escHtml(c.id)}">${escHtml(giftLabel(c, expId))}</option>`).join('') : '';
+  if (cards.length) selectValuePreserving(sel, cur);
+  onExpGiftChange();
+}
+function onExpGiftChange() {
+  const on = !!document.getElementById('exp-gift').value;
+  document.getElementById('modal-expense').classList.toggle('is-gift', on);   // the bank field means nothing then
+  document.getElementById('exp-gift-hint').style.display = on ? '' : 'none';
+}
+// From a record the month can't find at the bank: say which card paid for it.
+async function giftRec(fp) {
+  const e = (cache.expenses||[]).find(x => 'e:'+x.id === fp); if (!e) return;
+  const use = async c => {
+    if (cents(e.amount) > cents(giftLeft(c.id, e.id)) && !confirm(`Only ${fmt(giftLeft(c.id, e.id))} is left on this card, and this expense is ${fmt(e.amount)}. Use it anyway?`)) return;
+    await setReconBank(fp, 'gift:'+c.id);
+    showToast('Paid with the ' + (c.merchant||'') + ' gift card', 'success'); renderStoreCredits(); refreshReconcileIfOpen();
+  };
+  const cards = cache.store_credits||[];
+  if (cards.length === 1) return use(cards[0]);
+  openSheet('Which gift card?', cards.map(c => ({ icon:'ti-gift', label:giftLabel(c, e.id), sub:stDate(c.date), run:() => use(c) })));
+}
+function spendGiftCard(id) {
+  const c = (cache.store_credits||[]).find(x => x.id === id); if (!c) return;
+  closeModal('modal-store-credit');
+  openExpenseModal();
+  document.getElementById('exp-vendor').value = c.merchant||'';
+  document.getElementById('exp-desc').value = 'Paid with gift card';
+  document.getElementById('exp-gift').value = id; onExpGiftChange();
+}
+
 function openExpenseModal(exp) {
   editingExpense = exp || null;
   pendingReceiptFile = null; pendingReceiptRemove = false;
@@ -7813,6 +7866,7 @@ function openExpenseModal(exp) {
   document.getElementById('exp-vendor').value = e.vendor||'';
   // Set the bank picker FIRST so the category list reflects the right account.
   renderReconBankPicker('exp-recon-bank', 'exp-recon-bank-group', e.id ? 'e:'+e.id : null);
+  renderGiftPicker(e.id);
   renderCategoryOptions(e.category||'');
   renderExpInvoiceOptions(e.invoice_id||'');
   document.getElementById('exp-category').value = e.category||(getCategories(currentExpBank())[0]||'Other');
@@ -7896,7 +7950,8 @@ function renderReconBankPicker(selectId, groupId, fp, opts) {
   sel.innerHTML = `<option value="">${escHtml(o.anyLabel || '— Any account —')}</option>` +
     banks.map(b => `<option value="${escHtml(b.item_id)}">${escHtml(bankDisplayName(b))}</option>`).join('');
   // exact: read the raw key so an inherited parent tag doesn't look like an override.
-  sel.value = fp ? (o.exact ? (reconBankMap()[fp] || '') : recBankFor(fp)) : '';
+  const tag = fp ? (o.exact ? (reconBankMap()[fp] || '') : recBankFor(fp)) : '';
+  sel.value = giftIdOf(tag) ? '' : tag;   // a gift card isn't a bank; the form has its own field for it
   // Opened from reconciliation with no tag of its own → default to the account being
   // reconciled. Skipped in exact mode, where blank means "inherit the parent".
   if (!sel.value && !o.exact && o.defaultBank && banks.some(b => b.item_id === o.defaultBank)) sel.value = o.defaultBank;
@@ -7968,6 +8023,8 @@ async function saveExpense() {
   const row = {user_id:currentUser.id,date:document.getElementById('exp-date').value,vendor:document.getElementById('exp-vendor').value,category:document.getElementById('exp-category').value,amount:parseFloat(document.getElementById('exp-amount').value)||0,method:document.getElementById('exp-method').value,description:document.getElementById('exp-desc').value,reimbursed:document.getElementById('exp-reimbursed').checked,invoice_id:invLink};
   if (!row.vendor) { showToast('Vendor is required','error'); return; }
   if (!row.date) { showToast('Pick a date','error'); return; }
+  const giftSel = document.getElementById('exp-gift'), gift = giftSel.value, wasGift = id ? giftIdOf(recBankFor('e:'+id)) : '';
+  if (gift && cents(row.amount) > cents(giftLeft(gift, id)) && !confirm(`Only ${fmt(giftLeft(gift, id))} is left on this gift card, and this expense is ${fmt(row.amount)}. Save it anyway?`)) return;
   const before = id ? {...(cache.expenses.find(e=>e.id===id)||{})} : {};
   // Receipt: upload a newly picked file, or clear an existing one. Leaving both
   // untouched preserves the current receipt_path on update.
@@ -7993,9 +8050,12 @@ async function saveExpense() {
   else { const r=await sb.from('expenses').insert(row).select().single(); err=r.error; if(!err){cache.expenses.unshift(r.data); newId=r.data.id;} }
   if (err) { showToast(err.message,'error'); return; }
   // Tag which bank account this expense reconciles with (multi-bank only).
-  await applyReconBankPicker('exp-recon-bank', 'e:'+(id||newId));
+  const efp = 'e:'+(id||newId);
+  if (gift) await setReconBank(efp, 'gift:'+gift);
+  else if (!wasGift) await applyReconBankPicker('exp-recon-bank', efp);
+  else if (giftSel.options.length) await setReconBank(efp, document.getElementById('exp-recon-bank').value || null);
   // Launched from a reconcile bank line ("Add as expense") → explicit-pair it.
-  if (newId && _recPairTxn != null && _recState) {
+  if (newId && !gift && _recPairTxn != null && _recState) {
     _recState.stmt.manual_matches = (_recState.stmt.manual_matches||[]).concat([{ tIdxs:[_recPairTxn], rFps:['e:'+newId] }]);
     await saveStmtSidecar(_recState.stmt, _recState.path);
   }
@@ -8010,7 +8070,7 @@ async function saveExpense() {
     const i = (cache.invoices||[]).find(x=>x.id===iv);
     if (i) note += ` · Invoice #${i.number||''} is now ${fmt(i.total)}`;
   }
-  showToast('Expense saved'+note,'success'); closeModal('modal-expense'); renderExpenses(); refreshHome(); refreshReconcileIfOpen();
+  showToast('Expense saved'+note,'success'); closeModal('modal-expense'); renderExpenses(); refreshHome(); renderStoreCredits(); refreshReconcileIfOpen();
 }
 
 // Deleting an expense row has to delete its receipt file too: the row is the only
@@ -8717,6 +8777,7 @@ function bankLabels() { return (profile && profile.bank_labels && typeof profile
 function bankInstitution(id) { return ((_plaidBanks || []).find(b => b.item_id === id) || {}).institution || ''; }
 function bankDisplayName(bank) {
   const id = (bank && typeof bank === 'object') ? bank.item_id : bank;
+  if (giftIdOf(id)) return 'Gift card · ' + (((cache.store_credits||[]).find(c => c.id === giftIdOf(id))||{}).merchant || 'deleted');
   const inst = (bank && typeof bank === 'object' && bank.institution != null) ? bank.institution : bankInstitution(id);
   return (bankLabels()[id] || '').trim() || inst || 'Your bank';
 }
@@ -11128,7 +11189,7 @@ function renderStoreCredits() {
         <div style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(r.merchant||'Merchant')}${r.note?` <span style="color:var(--text3)">· ${escHtml(r.note)}</span>`:''}</div>
         <div style="font-size:11px;color:var(--text3);margin-top:.1rem">${fmtDate(r.date)}</div>
       </div>
-      <div style="font-family:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;color:var(--green)">${fmt(parseFloat(r.amount)||0)}</div>
+      <div style="font-family:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;text-align:right;color:var(--green)">${fmt(giftLeft(r.id))} left<div style="font-size:12px;font-weight:400;color:var(--text3)">of ${fmt(parseFloat(r.amount)||0)}</div></div>
       <button class="btn btn-sm" onclick="event.stopPropagation();deleteStoreCredit('${r.id}')" style="background:transparent;border:none;color:var(--text3);padding:.1rem .35rem;flex-shrink:0" title="Delete"><i class="ti ti-trash"></i></button>
     </div>`).join('');
 }
@@ -11139,6 +11200,10 @@ function editStoreCredit(id) {
   document.getElementById('sc-amount').value = c.amount;
   document.getElementById('sc-merchant').value = c.merchant||'';
   document.getElementById('sc-note').value = c.note||'';
+  const uses = giftUses(id).sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
+  document.getElementById('sc-uses').innerHTML = `<div class="st-grp" style="margin:.4rem 0">${fmt(giftLeft(id))} left</div>`
+    + uses.map(e => `<div class="st-row" onclick="closeModal('modal-store-credit');editExpense('${e.id}')"><div class="st-main"><div class="st-name">${escHtml(e.vendor||'Expense')}</div><div class="st-sub">${stDate(e.date)}${e.description?' · '+escHtml(e.description):''}</div></div><div class="st-amt neg">${fmt(-(parseFloat(e.amount)||0))}</div><i class="ti ti-chevron-right st-chev"></i></div>`).join('')
+    + (isModuleHidden('expenses') ? '' : `<button type="button" class="btn btn-full" style="margin-top:.7rem" onclick="spendGiftCard('${id}')"><i class="ti ti-plus"></i> Add something you bought with it</button>`);
   openModal('modal-store-credit');
 }
 async function saveStoreCredit() {
@@ -11159,11 +11224,13 @@ async function saveStoreCredit() {
   showToast('Saved','success'); closeModal('modal-store-credit'); renderStoreCredits(); refreshReconcileIfOpen();
 }
 async function deleteStoreCredit(id) {
-  if (!confirm('Delete this gift card credit?')) return;
+  const fps = giftUses(id).map(e => 'e:'+e.id);
+  if (!confirm('Delete this gift card credit?' + (fps.length ? ` ${fps.length === 1 ? 'The expense' : 'The '+fps.length+' expenses'} paid with it will stay, and will need a bank line again.` : ''))) return;
   const { data, error } = await sb.from('store_credits').delete().eq('id', id).select();
   if (error) { showToast(error.message, 'error'); return; }
   if (!data || !data.length) { showToast('Nothing was deleted — refresh and try again.', 'error'); return; }
   cache.store_credits = (cache.store_credits||[]).filter(t=>t.id!==id);
+  if (fps.length) await setReconBankBulk(fps, null);
   showToast('Deleted'); renderStoreCredits(); refreshReconcileIfOpen();
 }
 
@@ -11738,7 +11805,7 @@ function renderReconcile(stmt, acctId, path, globalMatchedFps, monthMap) {
     const raw = statusByFp[r.fp] || (gManual.has(r.fp) ? 'claimed' : (inListFps.has(r.fp) ? 'listed' : (otherFps.has(r.fp) ? 'other' : 'listed')));
     const rm = (r.date||'').slice(0,7);
     if (assignedAway.has(r.fp)) {   // tagged to ANOTHER bank: it clears there, so it isn't a stray here
-      st = 'bank'; rank = 2; bank = assignedAway.get(r.fp); sub = ok('On ' + bankDisplayName(bank));
+      st = 'bank'; rank = 2; bank = assignedAway.get(r.fp); sub = ok((giftIdOf(bank) ? 'Paid with ' : 'On ') + bankDisplayName(bank));
     } else if (raw === 'here') { st = 'here'; sub = ok('Matched'); }
     else if (raw === 'clearedNb') { st = 'month'; rank = 2; month = clearedIn[r.fp]; sub = ok('Cleared in ' + monthName(month)); }
     else if (raw === 'skipped') { st = 'aside'; rank = 2; sub = 'Set aside by you'; }
@@ -11844,11 +11911,13 @@ function openRecMenu(fp) {
   const bankPick = multi && { icon:'ti-building-bank', label:'Choose its bank account', sub:'So it only counts on that one', run:() => openBankAssignMenu(fp) };
   const list = {
     loose: [ { icon:'ti-link', label:'Link it to a bank line', sub:'It’s the same purchase or payment', run:() => linkRec(fp) },
-             i.listed && { icon:'ti-eye-off', label:'Set aside for this month', sub:'It never went through this bank', run:() => skipRec(fp) }, bankPick ],
+             i.listed && { icon:'ti-eye-off', label:'Set aside for this month', sub:'It never went through this bank', run:() => skipRec(fp) },
+             fp.startsWith('e:') && (cache.store_credits||[]).length && { icon:'ti-gift', label:'Paid with a gift card', sub:'So it never went through your bank', run:() => giftRec(fp) }, bankPick ],
     here:  [ { icon:'ti-unlink', label:'Unlink', sub:'If it was matched to the wrong line', run:() => unmatchByIdx(i.gi) } ],
     month: [ _plaidConnected && { icon:'ti-calendar', label:'Open ' + mo, sub:'Where the bank shows it', run:() => plaidPullMonth(i.month) } ],
-    aside: [ i.restore && { icon:'ti-arrow-back-up', label:'Put it back', sub:'Look for it at the bank again', run:() => unskipRec(fp) } ],
-    bank:  [ { icon:'ti-building-bank', label:'Go to ' + bankDisplayName(i.bank), run:() => plaidSelectBank(i.bank) }, multi && { ...bankPick, label:'Change its bank account' } ],
+    aside: [ fp.startsWith('e:') && (cache.store_credits||[]).length && { icon:'ti-gift', label:'Paid with a gift card', sub:'Takes it off what’s left on the card', run:() => giftRec(fp) }, i.restore && { icon:'ti-arrow-back-up', label:'Put it back', sub:'Look for it at the bank again', run:() => unskipRec(fp) } ],
+    bank:  giftIdOf(i.bank) ? [ { icon:'ti-gift', label:'Open the gift card', run:() => editStoreCredit(giftIdOf(i.bank)) }, { icon:'ti-arrow-back-up', label:'It wasn’t the gift card', sub:'Look for it at the bank again', run:async () => { await setReconBank(fp, null); renderStoreCredits(); refreshReconcileIfOpen(); } } ]
+      : [ { icon:'ti-building-bank', label:'Go to ' + bankDisplayName(i.bank), run:() => plaidSelectBank(i.bank) }, multi && { ...bankPick, label:'Change its bank account' } ],
   }[i.st] || [];
   // A paycheck recorded against the wrong payday can be undone right here.
   const rm = i.st === 'loose' && fp.startsWith('pc:') && { icon:'ti-trash', label:'Remove this paycheck', danger:true, run:() => removePaycheckRec(fp) };
