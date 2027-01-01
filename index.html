@@ -10212,6 +10212,10 @@ function buildPlaidStmt(month, data, bankKey) {
   // one line can be both explicitly paired and parked in unmatch_t (which is what
   // Unlink-then-re-Match produces).
   const resolveManual = makeTxnRefResolver(txns);
+  // Washes draw from the SAME resolver, first: two byte-identical lines (one washed,
+  // one explicitly matched) must land on different lines, and separate resolvers
+  // would hand both of them the first one.
+  const washes = applyWashes(txns, saved.washes, month, reconBucket(bankKey), resolveManual);
   const manual = (saved.manual_matches || []).map(m => ({
     rFps: m.rFps || [],
     tIdxs: resolveManual(m.tKeys, m.tIdxs)
@@ -10231,8 +10235,30 @@ function buildPlaidStmt(month, data, bankKey) {
     unmatch_t: unmatchT,
     unmatch_r: saved.unmatch_r || [],
     txn_edits: saved.txn_edits || [],
+    washes,
     skip_fps: saved.skip_fps || []
   };
+}
+// Mark the bank lines each saved wash covers (`washId` on a COPY of the line — the
+// original is shared with the raw session cache) and return the washes that still
+// hold. Carried on the line rather than as an index list, so a split elsewhere in the
+// month can't shift it. A wash holds whole or not at all: if any line of it is gone
+// from this month, or the other month no longer carries its half (reset, undone on
+// another device), every line comes back as unexplained. Half a wash would hide a
+// real transaction, and a missed item has to be loud.
+function applyWashes(txns, washes, month, bucket, resolve) {
+  return (washes || []).filter(w => {
+    const lines = w.lines || [];
+    const mine = lines.filter(l => l.m === month);
+    if (!mine.length) return false;
+    const whole = lines.every(l => l.m === month
+      || (((bucket || {})[l.m] || {}).washes || []).some(x => x.id === w.id));
+    if (!whole) return false;
+    const idxs = resolve(mine.map(l => l.k), mine.map((_, i) => i));
+    if (idxs.length !== mine.length) return false;
+    idxs.forEach(i => { txns[i] = { ...txns[i], washId: w.id }; });
+    return true;
+  });
 }
 
 // What identifies a bank line across re-pulls. NOT its position: Plaid re-fetches
@@ -10591,6 +10617,7 @@ async function savePlaidRecon(stmt) {
     unmatch_tk: keysFor(stmt.unmatch_t),
     unmatch_r: stmt.unmatch_r || [],
     txn_edits: stmt.txn_edits || [],   // splits + amount fixes, re-applied on the next pull
+    washes: stmt.washes || [],         // bank lines that cancel each other out (see commitWash)
     skip_fps: stmt.skip_fps || [],     // records set aside for this month ("not on this statement")
     statement_month: stmt.statement_month || (month + '-01')
   };
@@ -10641,11 +10668,14 @@ function updateMatchBar() {
   });
   const ok = bankN>0 && recN>0;
   const balanced = Math.abs(bankSum-recSum) <= 0.01;
-  const status = !ok ? 'Pick at least 1 bank + 1 record' : (balanced ? `Balanced (${fmt(bankSum)})` : `Off by ${fmt(Math.abs(bankSum-recSum))}`);
-  const color = !ok ? 'var(--text3)' : (balanced ? 'var(--green)' : 'var(--amber)');
+  // Bank lines alone that net to zero are a purchase and its refund(s): offer the wash.
+  const wash = bankN>1 && recN===0 && Math.abs(bankSum) <= 0.01;
+  const status = wash ? 'Cancels out to $0.00' : !ok ? 'Pick at least 1 bank + 1 record' : (balanced ? `Balanced (${fmt(bankSum)})` : `Off by ${fmt(Math.abs(bankSum-recSum))}`);
+  const color = wash ? 'var(--green)' : !ok ? 'var(--text3)' : (balanced ? 'var(--green)' : 'var(--amber)');
   bar.innerHTML = `<div style="flex:1;font-size:12.5px"><strong>${bankN} bank · ${recN} record${recN===1?'':'s'}</strong> &nbsp;·&nbsp; <span style="color:${color}">${status}</span></div>
     <button class="btn btn-sm" onclick="clearMatchSel()">Clear</button>
-    <button class="btn btn-sm btn-primary" onclick="matchSelected()" ${ok?'':'disabled'}><i class="ti ti-link"></i> Match</button>`;
+    ${wash ? `<button class="btn btn-sm btn-primary" onclick="washSelected()"><i class="ti ti-arrows-exchange"></i> Wash</button>`
+      : `<button class="btn btn-sm btn-primary" onclick="matchSelected()" ${ok?'':'disabled'}><i class="ti ti-link"></i> Match</button>`}`;
   bar.style.display = 'flex';
 }
 function clearMatchSel() {
@@ -10699,6 +10729,179 @@ async function unmatchByIdx(i) {
   if (g.manualIdx != null) s.stmt.manual_matches = (s.stmt.manual_matches || []).filter((_, mi) => mi !== g.manualIdx);
   await saveStmtSidecar(s.stmt, s.path);
   renderReconcile(s.stmt, s.acctId, s.path);
+}
+
+// ====== WASH — bank lines that cancel each other out ======
+// A purchase that was refunded: one charge, one deposit, net zero, and nothing that
+// belongs in the books on either side. A wash pairs bank line ↔ bank line, so it writes
+// NO record — no expense, no revenue — and both lines stop counting as unexplained.
+// (When the purchase IS already recorded, that's "Reimbursement of an expense": the
+// expense has to be credited, and the picker routes there instead.)
+//
+// The refund often posts on a later statement, so a wash can span months. The same
+// entry {id, lines:[{m:'YYYY-MM', k:txnKey}]} is stored under every month it touches
+// (plaid_recon[bank][month].washes) and only holds while each of them still has it —
+// see applyWashes.
+const WASH_REACH = 3;    // how many months either side a counterpart is looked for
+let _washPick = null;    // the open picker's choices, by content key (never by index)
+
+function washLineInfo(l) {
+  const k = String(l.k || ''), a = k.indexOf('|'), b = k.lastIndexOf('|');
+  return { date: k.slice(0, a), desc: k.slice(a + 1, b), amount: parseFloat(k.slice(b + 1)) || 0 };
+}
+function stripWashes(byMonth, ids) {
+  Object.keys(byMonth || {}).forEach(m => {
+    const e = byMonth[m];
+    if (e && Array.isArray(e.washes)) e.washes = e.washes.filter(w => !ids.has(w.id));
+  });
+}
+// Lines that would cancel out line `idx`: opposite sign, same amount, same account,
+// within WASH_REACH months, nearest date first. `rec` is set when the line already
+// explains a record — those are not washable until they're unlinked.
+function washCandidates(s, idx) {
+  const t = s.stmt.transactions[idx];
+  const amt = parseFloat(t.amount) || 0;
+  const out = [];
+  for (let d = -WASH_REACH; d <= WASH_REACH; d++) {
+    const m = shiftMonthKey(s.monthKey, d);
+    const c = d === 0 ? s.comp : ((s.nbComps || {})[m] || monthReconcile(m, s.stmt.bankKey));
+    if (!c) continue;
+    const owner = {};
+    c.matched.forEach(g => g.tIdxs.forEach(i => { owner[i] = g.rIdxs.map(ri => c.recs[ri]).filter(Boolean); }));
+    c.txns.forEach((x, i) => {
+      const a = parseFloat(x.amount) || 0;
+      if (x.washId || !a || !amt || Math.sign(a) === Math.sign(amt) || Math.abs(a + amt) > 0.01) return;
+      const days = (x.date && t.date) ? Math.abs((parseDate(x.date) - parseDate(t.date)) / 864e5) : 999;
+      out.push({ m, k: txnKey(x), t: x, days, rec: owner[i] || null });
+    });
+  }
+  return out.sort((a, b) => a.days - b.days);
+}
+function washFromTxn(idx, wide) {
+  const s = _recState; if (!s) return;
+  const t = s.stmt.transactions && s.stmt.transactions[idx]; if (!t) return;
+  const amt = parseFloat(t.amount) || 0;
+  const all = washCandidates(s, idx);
+  const free = all.filter(c => !c.rec).slice(0, 12), taken = all.filter(c => c.rec).slice(0, 6);
+  _washPick = { bank: s.stmt.bankKey || _selBank || '_', line: { m: s.monthKey, k: txnKey(t) }, cands: free.map(c => ({ m: c.m, k: c.k })) };
+  const row = (label, sub, js, tint) => `<button class="btn" onclick="${js}" style="display:flex;width:100%;align-items:center;gap:.7rem;margin-bottom:.5rem;padding:.65rem .8rem;white-space:normal;text-align:left${tint?';border-color:var(--green-border);background:var(--green-bg)':''}">
+      <span style="flex:1;min-width:0"><span style="display:block;font-size:13.5px;word-break:break-word">${label}</span><span style="display:block;font-weight:400;font-size:11.5px;color:var(--text3);margin-top:1px">${sub}</span></span>
+      <i class="ti ti-chevron-right" style="color:var(--text3)"></i></button>`;
+  const facts = c => fmt(c.t.amount) + ' · ' + (c.t.date ? fmtDate(c.t.date) : '—');
+  const canExp = !isModuleHidden('expenses');
+  const takenRow = c => {
+    const r = c.rec[0];
+    // The purchase is already an expense: washing it would strand that expense in the
+    // P&L, so offer the action that credits it instead.
+    if (canExp && amt > 0 && c.rec.length === 1 && r.fp.startsWith('e:'))
+      return row(escHtml(cleanBankDesc(c.t.description)), facts(c) + ' · already an expense, so this credits it back',
+        `closeModal('modal-txn-menu');applyReimburseFromTxn(${idx},'${r.fp.slice(2)}')`);
+    return `<div style="font-size:12px;color:var(--text3);line-height:1.45;margin-bottom:.5rem">${escHtml(cleanBankDesc(c.t.description))} (${facts(c)}) is already matched to ${escHtml(c.rec.map(x => x.label).join(' + ') || 'a record')}. Unlink it first to wash it.</div>`;
+  };
+  document.getElementById('txn-menu-title').textContent = 'Wash · ' + fmt(amt);
+  document.getElementById('txn-menu-body').innerHTML =
+    `<div style="font-size:12px;color:var(--text3);margin-bottom:.8rem;line-height:1.5">${amt < 0 ? 'Which refund cancels out this' : 'Which charge does this'} ${t.date ? fmtDate(t.date) : ''} ${amt < 0 ? 'charge' : 'refund cancel out'}? The two net to zero and nothing goes in your books.</div>`
+    + free.map((c, n) => row(escHtml(cleanBankDesc(c.t.description)), facts(c), `applyWash(${n})`, true)).join('')
+    + taken.map(takenRow).join('')
+    + (all.length ? '' : `<div style="font-size:12.5px;color:var(--text2);margin-bottom:.7rem">No ${amt < 0 ? 'deposit' : 'charge'} of ${fmt(Math.abs(amt))} found on this account ${wide ? `within ${WASH_REACH} months` : 'around this month'}.</div>`)
+    + (wide ? '' : `<button class="btn btn-sm" id="wash-wide-btn" onclick="washSearchWider(${idx})" style="margin-bottom:.6rem"><i class="ti ti-search"></i> Search ${WASH_REACH} months either way</button>`)
+    + `<div style="font-size:11.5px;color:var(--text3);line-height:1.45">Only part of it refunded? Split the charge first (Record → Tools), then wash the refunded part.</div>`;
+  openModal('modal-txn-menu');
+}
+// The view only holds the month either side; a slow refund can land further out. Pulls
+// one month beyond the reach so every month offered can also be judged against both
+// its neighbours afterwards (see restampMonths).
+async function washSearchWider(idx) {
+  const s = _recState; if (!s) return;
+  const pick = _washPick;
+  const btn = document.getElementById('wash-wide-btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Searching…'; }
+  const cur = today().slice(0, 7), span = [];
+  for (let d = -WASH_REACH - 1; d <= WASH_REACH + 1; d++) { const m = shiftMonthKey(s.monthKey, d); if (m <= cur) span.push(m); }
+  try { await pullMonthSpan(span, false); }
+  catch (e) {
+    console.error(e); showToast(plaidErrMsg(e), 'error');
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ti ti-search"></i> Try again'; }
+    return;
+  }
+  const ov = document.getElementById('modal-txn-menu');
+  // Dismissed, or moved on to another line/month while the bank was answering.
+  if (_recState !== s || _washPick !== pick || !ov || !ov.classList.contains('open')) return;
+  washFromTxn(idx, true);
+}
+async function applyWash(n) {
+  const p = _washPick; if (!p || !p.cands[n]) return;
+  closeModal('modal-txn-menu');
+  _washPick = null;
+  await commitWash(p.bank, [p.line, p.cands[n]]);
+}
+async function washSelected() {
+  const s = _recState; if (!s) return;
+  const lines = [...document.querySelectorAll('#rec-result .rec-check:checked')]
+    .map(el => el.dataset.fp || '').filter(fp => fp.startsWith('t:'))
+    .map(fp => s.stmt.transactions[parseInt(fp.slice(2), 10)]).filter(Boolean)
+    .map(t => ({ m: s.monthKey, k: txnKey(t) }));
+  await commitWash(s.stmt.bankKey || _selBank || '_', lines);
+}
+async function commitWash(bank, lines) {
+  const net = lines.reduce((a, l) => a + washLineInfo(l).amount, 0);
+  if (lines.length < 2 || Math.abs(net) > 0.011) { showToast('Those don’t cancel out', 'error'); return; }
+  const wash = { id: 'w' + Date.now() + '_' + Math.floor(Math.random() * 1000), lines };
+  const months = [...new Set(lines.map(l => l.m))];
+  // One delta for every month involved — both halves land together or neither does.
+  const { error } = await updateProfileJson('plaid_recon', cur => {
+    const b = cur[bank] = cur[bank] || {};
+    months.forEach(m => {
+      const e = b[m] = b[m] || { statement_month: m + '-01' };
+      e.washes = (e.washes || []).concat([wash]);
+    });
+    return cur;
+  }, {});
+  if (error) {
+    console.error('wash save failed', error);
+    stripWashes(reconBucket(bank), new Set([wash.id]));   // don't show what didn't save
+    showToast('Save failed: ' + (error.message || error), 'error');
+    return;
+  }
+  showToast('Washed — they cancel out', 'success');
+  await redrawAfterWash(bank, months);
+}
+async function undoWash(id) {
+  const s = _recState; if (!s) return;
+  const bank = s.stmt.bankKey || _selBank || '_';
+  const w = (s.stmt.washes || []).find(x => x.id === id); if (!w) return;
+  const { error } = await updateProfileJson('plaid_recon', cur => { stripWashes(cur[bank], new Set([id])); return cur; }, {});
+  if (error) { console.error('wash undo failed', error); showToast('Save failed: ' + (error.message || error), 'error'); }
+  await redrawAfterWash(bank, [...new Set(w.lines.map(l => l.m))]);
+}
+// Rebuild the open month from the session's pull so the washed lines (and every other
+// saved edit) come from the one place that applies them.
+async function redrawAfterWash(bank, months) {
+  const s = _recState;
+  if (s && (s.stmt.bankKey || _selBank || '_') === bank) {
+    const data = bankCacheFor(bank)[s.monthKey];
+    if (data) renderReconcile(buildPlaidStmt(s.monthKey, data, s.stmt.bankKey), s.acctId, s.path);
+    // renderReconcile already re-stamps this month and its neighbours.
+    const done = new Set([s.monthKey].concat(adjMonths(s.monthKey)));
+    months = months.filter(m => !done.has(m));
+  }
+  await restampMonths(bank, months);
+  const v = _recState;   // repaint the grid so a further-out month's new mark shows
+  if (v && months.length) renderAuditBlock(bank, v.monthKey, v.comp.monthLabel, v.comp.passed);
+}
+// Re-judge months that aren't on screen. Only where both neighbours are in hand (or
+// haven't happened yet) — a verdict without them is weaker than the one it replaces.
+async function restampMonths(bank, months) {
+  const bc = bankCacheFor(bank), cur = today().slice(0, 7), stamps = [];
+  months.forEach(m => {
+    if (!bc[m] || !adjMonths(m).every(x => bc[x] || x > cur)) return;
+    const c = monthReconcile(m, bank), nb = {};
+    adjMonths(m).forEach(x => { const n = monthReconcile(x, bank); if (n) nb[x] = n; });
+    resolveDoubleClaims(c, nb);
+    applyClearedElsewhere(c, clearedElsewhereMap(nb));
+    stamps.push(setAuditResult(bank, m, c.passed));
+  });
+  await persistAuditStamps(stamps);
 }
 
 // Record a bank deposit as a refund/reimbursement of a prior-year expense.
@@ -11009,6 +11212,9 @@ async function rejoinSplit(arg) {
     txns.forEach((t, i) => { if (t.splitGroup === arg) indices.push(i); });
   }
   if (indices.length < 2) { showToast('Nothing to rejoin', 'error'); return; }
+  // A washed part is spoken for; folding it back into the whole would leave the wash
+  // pointing at a line that no longer exists.
+  if (indices.some(i => txns[i].washId)) { showToast('Part of this is washed — undo the wash first', 'error'); return; }
   const firstIdx = indices[0];
   const removeCount = indices.length;
   const first = txns[firstIdx];
@@ -11079,6 +11285,9 @@ function cleanBankDesc(s) {
 // taste. The likeliest group leads, and it differs by direction: a charge is nearly
 // always a business cost, a deposit is nearly always the paycheck. An empty group
 // prints no header, so a switched-off section leaves no heading over nothing.
+//   Cancels out — a wash (bank line ↔ bank line). Writes to NO books, but it is still
+//              an answer to "what is this?", so it gets its own heading rather than
+//              hiding in Tools. Leads the menu when a counterpart is already in hand.
 //   Tools    — split / rejoin / fix amount. These record NOTHING; they edit the
 //              bank line itself, so they are not an answer to "what is this?" at
 //              all. That's why this one section is folded behind a row that names
@@ -11143,7 +11352,12 @@ function openTxnMenu(idx) {
   // Likeliest section first, which differs by direction: a charge is nearly always a
   // business cost, a deposit is nearly always the paycheck. A group with nothing in it
   // (its sections are switched off) prints no header — never a heading over nothing.
-  for (const [title, rows] of (amt < 0 ? [['Business', biz], ['Budget', bud]] : [['Budget', bud], ['Business', biz]]))
+  const found = washCandidates(s, idx).filter(c => !c.rec);
+  const wash = ['Cancels out', [act(`washFromTxn(${idx})`, 'arrows-exchange', amt < 0 ? 'Wash with a refund' : 'Wash with a charge',
+    found.length ? `Same amount ${amt < 0 ? 'came back' : 'went out'} ${found[0].t.date ? fmtDate(found[0].t.date) : 'nearby'}.` : 'Bought and refunded. Nets to zero.')]];
+  const groups = amt < 0 ? [['Business', biz], ['Budget', bud]] : [['Budget', bud], ['Business', biz]];
+  if (found.length) groups.unshift(wash); else groups.push(wash);
+  for (const [title, rows] of groups)
     if (rows.length) html += grp(title) + rows.join('');
   // TOOLS is the third section, ruled off and folded: these don't record the line
   // into anybody's books, they edit the bank line itself. Without the rule it reads
@@ -11668,10 +11882,12 @@ function refreshReconcileIfOpen() {
 // the auto-matcher from scratch — a clean-slate escape hatch.
 async function resetMonthMatches() {
   const s = _recState; if (!s) return;
-  if (!confirm('Clear your manual matches, set-asides, and line edits for this month and re-auto-match from scratch?')) return;
+  if (!confirm('Clear your manual matches, washes, set-asides, and line edits for this month and re-auto-match from scratch?')) return;
   const month = (s.stmt.statement_month || '').slice(0, 7);
   s.stmt.manual_matches = []; s.stmt.unmatch_t = []; s.stmt.unmatch_r = [];
   s.stmt.txn_edits = []; s.stmt.skip_fps = [];
+  const washed = s.stmt.washes || [], washIds = new Set(washed.map(w => w.id));
+  s.stmt.washes = [];
   const bank = s.stmt.bankKey || _selBank || '_';
   const bucket = reconBucket(bank);
   if (month && bucket[month]) {
@@ -11679,10 +11895,12 @@ async function resetMonthMatches() {
     // Delta delete, not a whole-column write — another device's other months must
     // survive (CLAUDE.md data-safety rule 2).
     const { error } = await updateProfileJson('plaid_recon', cur => {
-      if (cur[bank]) delete cur[bank][month];
+      if (cur[bank]) { delete cur[bank][month]; stripWashes(cur[bank], washIds); }   // a wash's other half goes too
       return cur;
     }, {});
     if (error) console.error('plaid_recon reset failed', error);
+    const near = new Set([month].concat(adjMonths(month)));
+    await restampMonths(bank, [...new Set(washed.flatMap(w => w.lines.map(l => l.m)))].filter(m => !near.has(m)));
   }
   showToast('Re-matched from scratch');
   // Rebuild from the cached raw pull so splits and amount edits revert too.
@@ -11897,6 +12115,12 @@ function reconcileMatch(stmt, acctId) {
   // get re-formed); Pass 0 (manual_matches) still consumes them on explicit pairing.
   const blockedT = new Set(stmt.unmatch_t || []);
   const blockedR = new Set(stmt.unmatch_r || []);
+
+  // Washed lines (a charge and its refund) explain each other, so no record may claim
+  // them — not even a manual match. Consumed before every pass.
+  const washed = (stmt.washes || []).filter(w => txns.some(t => t.washId === w.id));
+  const washIds = new Set(washed.map(w => w.id));
+  txns.forEach((t, i) => { if (t.washId && washIds.has(t.washId)) usedT[i] = true; });
 
   // Pass 0: user's manual matches consume slots before any auto-match passes run.
   // Manual matches let the user pair anything to anything (1↔N, N↔1, fix/split cases).
@@ -12119,7 +12343,7 @@ function reconcileMatch(stmt, acctId) {
     });
     matchedInfo[r.fp] = { d, manual: g.manualIdx != null, inP: inPeriod(r.date) };
   }));
-  return { txns, recs, matched, onBankOnly, inRecordsOnly, otherUnmatched, skippedRecs, balanceOk, balanceHtml, monthKey, monthLabel, passed, gManual, assignedAway, matchedFps, matchedInfo, periodStart, periodEnd };
+  return { txns, recs, matched, washed, onBankOnly, inRecordsOnly, otherUnmatched, skippedRecs, balanceOk, balanceHtml, monthKey, monthLabel, passed, gManual, assignedAway, matchedFps, matchedInfo, periodStart, periodEnd };
 }
 
 // Reconcile VIEW: compute matches, stash view state, persist tight-match ownership,
@@ -12152,7 +12376,7 @@ function renderReconcile(stmt, acctId, path, globalMatchedFps, monthMap) {
     applyClearedElsewhere(c, clearedElsewhereMap(one));
     if (compHasContent(c)) nbStamps.push(setAuditResult(aKey, m, c.passed));
   });
-  const { txns, recs, matched, onBankOnly, inRecordsOnly, otherUnmatched, skippedRecs, clearedElsewhere, balanceHtml, monthKey, monthLabel, passed, gManual, assignedAway } = comp;
+  const { txns, recs, matched, washed, onBankOnly, inRecordsOnly, otherUnmatched, skippedRecs, clearedElsewhere, balanceHtml, monthKey, monthLabel, passed, gManual, assignedAway } = comp;
   // The panel is gone (navigated away while a pull was in flight). The VERDICT is
   // still real and still worth keeping — the whole month was just reconciled — so
   // stamp the audit marks and stop, instead of throwing on a null `out` and losing
@@ -12168,7 +12392,7 @@ function renderReconcile(stmt, acctId, path, globalMatchedFps, monthMap) {
     recordAudit(aKey, monthKey, passed, monthLabel, nbStamps);
     return;
   }
-  _recState = { stmt, acctId, path, monthKey, searchPool: [], matchedGroups: matched, recs };
+  _recState = { stmt, acctId, path, monthKey, searchPool: [], matchedGroups: matched, recs, comp, nbComps };
 
   // Month override picker is a PDF-era vestige — a Plaid month IS the pull month.
   const isCur = !!monthKey && monthKey === today().slice(0,7);
@@ -12367,6 +12591,15 @@ function renderReconcile(stmt, acctId, path, globalMatchedFps, monthMap) {
   // Matched / Set aside / Pending stay collapsed — reassurance on demand, not noise.
   const finderSec = refSec('Find any record', null, null, `<input id="rec-rec-search" type="text" placeholder="search by vendor, customer, note, or amount" oninput="searchOtherRecs()" style="margin:.15rem 0 .45rem"><div id="rec-search-results"></div>`, !passedClean);
   const matchedSec = refSec('Matched', matched.length, 'ok', list(matched.map((g,i)=>grpRow(g,i))), false);
+  // Both sides of each wash, whichever statement they're on, so the row explains itself.
+  const washRow = w => {
+    const ls = w.lines.map(washLineInfo).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    return `<div style="display:flex;align-items:flex-start;gap:.5rem;padding:.55rem 0;border-bottom:1px solid var(--border)">
+      <div style="flex:1;min-width:0"><div style="font-size:13.5px;line-height:1.35;word-break:break-word">${escHtml(cleanDesc((ls.find(l=>l.amount<0)||ls[0]).desc))}</div>${ls.map(l=>`<div style="font-size:11px;color:var(--text3);margin-top:.12rem">${l.date?fmtDate(l.date):'—'} · <span style="color:${l.amount<0?'var(--red)':'var(--green)'}">${fmt(l.amount)}</span></div>`).join('')}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:13.5px;font-weight:600;white-space:nowrap;color:var(--text3)">${fmt(0)}</div>
+      <button onclick="undoWash('${escHtml(w.id)}')" class="btn btn-sm" style="flex-shrink:0;padding:.3rem .6rem" title="Undo this wash"><i class="ti ti-unlink"></i>Undo</button></div>`;
+  };
+  const washedSec = washed.length ? refSec('Washed · cancels out', washed.length, 'ok', washed.map(washRow).join(''), false) : '';
   const setAsideSec = setAside.length ? refSec('Set aside · not on the bank', setAside.length, 'mut', setAside.map(skipRow).join(''), false) : '';
   const clearedRow = r => `<div style="display:flex;align-items:flex-start;gap:.5rem;padding:.55rem 0;border-bottom:1px solid var(--border)">
       <div style="flex:1;min-width:0"><div style="font-size:13.5px;line-height:1.35;word-break:break-word">${escHtml(r.label)}</div><div style="font-size:11px;color:var(--text3);margin-top:.12rem">${r.date?fmtDate(r.date):'—'} · ${escHtml(r.kind)}</div></div>
@@ -12388,6 +12621,7 @@ function renderReconcile(stmt, acctId, path, globalMatchedFps, monthMap) {
     <div class="rec-refzone">
       ${finderSec}
       ${matchedSec}
+      ${washedSec}
       ${clearedSec}
       ${setAsideSec}
       ${pendingSec}
