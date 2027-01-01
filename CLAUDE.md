@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **524** (see `version.json` — that file is the source of truth).
+Current version: **525** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1395,6 +1395,12 @@ minute until the cache refreshes.
   table fails**: `cache` turns a failed load into an empty list. It takes its tables from
   `Object.keys(cache)`, so a new one is included by itself. Saving is a second tap because
   the share sheet needs a fresh one. There is no restore button.
+- **Debug file (v525, Statements → the bank's ⋮ menu):** `makeDebugFile` pulls the year (last
+  year, in January) and `debugDump` writes one .txt: why the bank moved by a different amount
+  than profit plus owner activity, then every bank line with its match, then every record. Its
+  five parts must add up to the difference exactly ("Left over" is 0). Read-only: it stamps no
+  month and doesn't touch the session cache. It counts by Home's rules, so **change how Home
+  counts profit and change it here too**. Runs of 7+ digits are cut to the last four.
 - **Problem log (v521, Settings → About):** crashes and failed requests, last 30, in
   localStorage `bk-errors`; sent nowhere. Method and path only, never the query string or a
   quoted value, because those hold customer data. `watchedFetch` only observes.
