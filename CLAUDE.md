@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **523** (see `version.json` — that file is the source of truth).
+Current version: **524** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -276,8 +276,14 @@ Rules:
 - **Rows carry no buttons or checkboxes.** Every line is the same row (`row()`), and
   `stTap` opens what its `data-act` names: `openTxnMenu` for a bank line, `openRecMenu` for a
   record, `openMatchedMenu` for a matched pair. Put a new action in one of those sheets.
-- **Linking one to one** is a picker (`linkTxn` / `linkRec`), same amount first, which asks
-  before joining different amounts. **Link several** is a mode in the month's ⋮ menu; its
+- **Linking is one tick-list sheet** (`linkTxn` / `linkRec`, v524), same amount first, then
+  nearest date, with a running "$X still to find". It takes SEVERAL: one deposit is often a few
+  customers' payments, and the old one-record picker marked the deposit done after the first
+  with no way to add the rest. "Change what's linked" on a matched line reopens it
+  (`replaces` in `linkPair` swaps the old match out). Searching also shows records that can't
+  be ticked and why (`linkTaken`), and ones in an older month that is only *marked* done
+  (`info.guess`), which may have been added since. It asks before joining different amounts.
+  **Link several** in the month's ⋮ menu stays for many-to-many and washes; its
   ticks live in `_recPicks`, not in the page, so searching can't lose them. Both end in
   `linkPair()`, the one place an explicit match is saved and tagged to its bank.
 - **`_openMonth` decides what may be drawn.** A pull or save that lands after the owner went

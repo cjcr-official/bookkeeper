@@ -700,6 +700,23 @@ test('the per-month save carries washes', () => {
   eq(/washes: stmt\.washes/.test(extract('savePlaidRecon')), true, 'or any later match in that month erases them');
 });
 
+// v524: a deposit that holds several payments. The picker used to take one record, which
+// marked the line explained with no way to add the rest.
+test('the link sheet hands over every tick, and editing a match replaces it', () => {
+  const run = new Function('linkPick', `
+    let _linkPick = linkPick; const closeModal = () => {}, confirm = () => false, fmt = String;
+    const linkGap = ${/const linkGap = (.*);/.exec(src)[1]};
+    async ${extract('takeLinks')}
+    takeLinks();`);
+  const items = [{ id: 'p:a', amount: 150 }, { id: 'p:b', amount: 80.1 }, { id: 'p:c', amount: 99.9 }];
+  let got = null; const pick = on => ({ items, amt: 330, on: new Set(on), done: ids => { got = ids; } });
+  run(pick(['p:a', 'p:b', 'p:c']));
+  eq(got, ['p:a', 'p:b', 'p:c'], 'all three are linked, no question asked when they add up');
+  got = null; run(pick(['p:a', 'p:b']));
+  eq(got, null, 'a different total asks first, and No links nothing');
+  eq(/filter\(\(_, i\) => i !== replaces\)\.concat/.test(extract('linkPair')), true, 'the edited match is swapped out, not stacked');
+});
+
 console.log('');
 if (fails.length) { console.log(fails.join('\n')); console.log(''); }
 console.log(`${pass} passed, ${fail} failed`);

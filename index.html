@@ -571,7 +571,10 @@ div.st-bank{cursor:default;border-color:transparent;background:transparent;paddi
 .st-search{padding:1rem}
 .st-search input{margin:0}
 .st-place{display:none}
-#txn-menu-body .st-row{padding-left:.1rem;padding-right:.1rem}
+#txn-menu-body .st-row{padding-left:.4rem;padding-right:.4rem}
+.link-bar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 0 .2rem;background:var(--surface);border-top:1px solid var(--border);font-size:14px;font-weight:700}
+.link-bar[hidden]{display:none}
+.link-bar .btn{min-width:110px;min-height:44px;justify-content:center}
 @media(max-width:999px){
   #page-accounts.month-open #rec-plaid,#page-accounts.month-open .st-side{display:none}
 }
@@ -9863,11 +9866,12 @@ async function matchSelected() {
   const fps = [..._recPicks.keys()];
   await linkPair(fps.filter(f => f.startsWith('t:')).map(f => parseInt(f.slice(2), 10)), fps.filter(f => !f.startsWith('t:')));
 }
-// Save bank lines ↔ records as the user's own match.
-async function linkPair(tIdxs, rFps) {
+// Save bank lines ↔ records as the user's own match. `replaces` is the position in
+// manual_matches of the match being edited, if it was one of theirs.
+async function linkPair(tIdxs, rFps, replaces) {
   const s = _recState; if (!s) return;
   if (!tIdxs.length || !rFps.length) { showToast('Pick at least one bank line and one record','error'); return; }
-  s.stmt.manual_matches = (s.stmt.manual_matches || []).concat([{ tIdxs, rFps }]);
+  s.stmt.manual_matches = (s.stmt.manual_matches || []).filter((_, i) => i !== replaces).concat([{ tIdxs, rFps }]);
   // A manual match is the user telling us these records clear through THIS bank —
   // a strong signal. Tag them (multi-bank only) so every OTHER bank's statement
   // excludes them. This is what keeps accounts separate now that the auto-inferred
@@ -10530,7 +10534,7 @@ function openTxnMenu(idx) {
   const loose = (s.loose || []).filter(r => (r.amount < 0) === (amt < 0));
   if (loose.length) {
     const same = loose.some(r => Math.abs(r.amount - amt) <= 0.01);
-    groups[same ? 'unshift' : 'push'](['Already recorded', [act(`linkTxn(${idx})`, 'link', 'Link to a record I have', same ? 'One here has the same amount.' : 'It’s in the app but didn’t match by itself.')]]);
+    groups[same ? 'unshift' : 'push'](['Already recorded', [act(`linkTxn(${idx})`, 'link', 'Link to records I have', same ? 'One here has the same amount.' : 'One, or several that add up to it.')]]);
   }
   for (const [title, rows] of groups)
     if (rows.length) html += grp(title) + rows.join('');
@@ -11579,7 +11583,7 @@ function renderReconcile(stmt, acctId, path, globalMatchedFps, monthMap) {
   const auditPassed = m => { const a = ((profile.audited_months||{})[aKey]||{})[m]; return !!(a && a.passed); };
   const ok = t => `<span class="ok">${escHtml(t)}</span>`;
   _recState.searchPool = recs.map(r => {
-    let st, sub, rank = 3, nearby = false, fp, month = null, bank = null;
+    let st, sub, rank = 3, nearby = false, fp, month = null, bank = null, guess = false;
     const raw = statusByFp[r.fp] || (gManual.has(r.fp) ? 'claimed' : (inListFps.has(r.fp) ? 'listed' : (otherFps.has(r.fp) ? 'other' : 'listed')));
     const rm = (r.date||'').slice(0,7);
     if (assignedAway.has(r.fp)) {   // tagged to ANOTHER bank: it clears there, so it isn't a stray here
@@ -11593,11 +11597,12 @@ function renderReconcile(stmt, acctId, path, globalMatchedFps, monthMap) {
       else { st = 'month'; month = cm.m; sub = ok('Matched in ' + monthName(month)); }
     } else if (raw === 'other' && ((neighborFps[rm] && neighborFps[rm].has(r.fp)) || auditPassed(rm))) {
       st = 'month'; month = rm; sub = ok('Matched in ' + monthName(rm));   // its own month accounts for it
+      guess = !neighborFps[rm];   // …or is only marked done: a record added since then isn't matched at all
     } else {   // nothing explains it yet: in this month's list, or a stray from another month
       st = 'loose'; rank = raw === 'other' ? 0 : 1; fp = r.fp; nearby = raw === 'other' && nearDays(r.date) <= 18;
       sub = '<span class="bad">Not matched</span>'; _recState.loose.push(r);
     }
-    info[r.fp] = { ...(info[r.fp]||{}), r, st, month, bank, listed: inListFps.has(r.fp), restore: skipInP.has(r.fp) };
+    info[r.fp] = { ...(info[r.fp]||{}), r, st, month, bank, guess, listed: inListFps.has(r.fp), restore: skipInP.has(r.fp) };
     return { fp: r.fp, amount: r.amount, date: r.date || '', text: (r.label + ' ' + r.kind).toLowerCase(), html: recRow(r, sub, { fp }), nearby, rank };
   });
   _recState.searchPool.sort((a,b)=>(b.date||'').localeCompare(a.date||''));   // newest first
@@ -11702,47 +11707,84 @@ function openMatchedMenu(i) {
   const s = _recState, g = s && s.matchedGroups[i]; if (!g) return;
   const rs = g.rIdxs.map(k => s.recs[k]), ts = g.tIdxs.map(k => s.stmt.transactions[k]);
   openSheet('Matched', [
+    g.tIdxs.length === 1 && { icon:'ti-link', label:'Change what’s linked', sub:'Add another record to it, or take one off', run:() => linkTxn(g.tIdxs[0], i) },
     { icon:'ti-unlink', label:'Unlink', sub:'If these aren’t the same thing', run:() => unmatchByIdx(i) },
     ...rs.map(r => { const o = openRecItem(r.fp); return o && { ...o, sub: rs.length > 1 ? r.label : (ts[0] ? 'Bank says: ' + cleanBankDesc(ts[0].description) : '') }; }),
   ]);
 }
 
-// ── Linking one line to one record ── the sheet lists the other side, same amount first.
+// ── Linking ── the sheet lists the other side, same amount first. Tick as many as it takes:
+// one deposit is often several customers' checks. `gi` edits a match that's already made.
 let _linkPick = null;
-function linkTxn(idx) {
+function linkTxn(idx, gi) {
   const s = _recState, t = s && s.stmt.transactions[idx]; if (!t) return;
-  openLinkPick('Which record is it?', t, s.loose.map(r => ({ id:r.fp, label:r.label, date:r.date, amount:r.amount, note:r.kind })), fp => linkPair([idx], [fp]),
-    'No unmatched records. Build a new one instead.');
+  const item = r => ({ id:r.fp, label:r.label, date:r.date, amount:r.amount, note:r.kind });
+  const g = gi != null ? s.matchedGroups[gi] : null, had = g ? g.rIdxs.map(k => s.recs[k]) : [];
+  openLinkPick('What’s in this ' + (t.amount < 0 ? 'charge' : 'deposit') + '?', t, [...had, ...s.loose].map(item)
+      // Dated in an older month that's marked done, which doesn't prove this one was part of
+      // it (it may have been added since). Too many to list, so a search brings them up.
+      .concat(Object.values(s.info).filter(i => i.guess && !had.includes(i.r)).map(i => ({ ...item(i.r), searchOnly:true }))),
+    fps => linkPair([idx], fps, g ? g.manualIdx : null), 'No unmatched records. Build a new one instead.', had.map(r => r.fp), linkTaken(had));
 }
 function linkRec(fp) {
   const s = _recState, i = s && s.info[fp]; if (!i) return;
   const tx = s.stmt.transactions;
-  openLinkPick('Which bank line is it?', i.r, s.comp.onBankOnly.map(x => ({ id:tx.indexOf(x.t), label:cleanBankDesc(x.t.description), date:x.t.date, amount:x.t.amount, note:'' })), idx => linkPair([idx], [fp]),
+  openLinkPick('Which bank line is it?', i.r, s.comp.onBankOnly.map(x => { const k = parseInt(x.fp.slice(2), 10); return { id:k, label:cleanBankDesc(x.t.description), date:x.t.date, amount:tx[k].amount, note:'' }; }), idxs => linkPair(idxs, [fp]),
     'No unexplained bank lines this month.');
 }
-function openLinkPick(title, target, items, done, none) {
+// Records that can't be ticked, and why. Shown only when searched for, so an invoice that
+// seems to be missing from the list explains itself.
+function linkTaken(had) {
+  const s = _recState, mine = new Set(had.map(r => r.fp));
+  const mo = m => m ? parseDate(m + '-01').toLocaleDateString('en-US', { month:'long' }) : 'another month';
+  const why = i => ({ here:'Linked to another line this month. Unlink it there first.', aside:'Set aside. Put it back first.',
+    month:`Already matched in ${mo(i.month)}`, bank:`On ${bankDisplayName(i.bank)}` })[i.st];
+  return Object.values(s.info).filter(i => !mine.has(i.r.fp) && !i.guess && why(i)).map(i => ({ label:i.r.label, date:i.r.date, amount:i.r.amount, why:why(i) }))
+    .concat(isModuleHidden('invoicing') ? [] : (cache.invoices||[]).filter(v => !isEstimate(v) && !(parseFloat(v.amount_paid) > 0) && parseFloat(v.total) > 0)
+      .map(v => ({ label:'Invoice ' + (v.number||'') + ' — ' + (v.customer_name||''), date:v.date, amount:parseFloat(v.total), why:'Not marked paid yet. Mark it paid, then link it.' })));
+}
+function openLinkPick(title, target, items, done, none, picked, taken) {
   const amt = parseFloat(target.amount)||0, days = d => d && target.date ? Math.abs(parseDate(d) - parseDate(target.date)) / 864e5 : 999;
-  const off = x => Math.round(Math.abs(x.amount - amt) * 100) / 100;
-  items = items.filter(x => (x.amount < 0) === (amt < 0)).sort((a,b) => (off(a) > 0.01) - (off(b) > 0.01) || (off(a) <= 0.01 ? days(a.date) - days(b.date) : off(a) - off(b)));
-  _linkPick = { items, done, off, none };
+  const off = x => Math.round(Math.abs(x.amount - amt) * 100) / 100, same = x => (x.amount < 0) === (amt < 0), on = new Set(picked || []);
+  // Already linked, then the same amount, then the nearest date: the parts of a combined
+  // deposit sit close to it in time, not in amount.
+  items = items.filter(x => same(x) || on.has(x.id)).sort((a,b) => on.has(b.id) - on.has(a.id) || (off(a) > 0.01) - (off(b) > 0.01) || days(a.date) - days(b.date));
+  _linkPick = { items, done, off, none, amt, on, taken: (taken || []).filter(same) };
   document.getElementById('txn-menu-title').textContent = title;
-  document.getElementById('txn-menu-body').innerHTML = `<div class="st-help" style="padding:0 0 .7rem">${fmt(amt)} · ${stDate(target.date)} · ${escHtml(cleanBankDesc(target.label || target.description || ''))}</div>
-    ${items.length > 6 ? '<input id="link-q" type="text" aria-label="Search" placeholder="Search by name or amount" oninput="paintLinkPick()" style="margin-bottom:.5rem">' : ''}<div id="link-list"></div>`;
-  paintLinkPick();
+  document.getElementById('txn-menu-body').innerHTML = `<div class="st-help" style="padding:0 0 .7rem">${fmt(amt)} · ${stDate(target.date)} · ${escHtml(cleanBankDesc(target.label || target.description || ''))}${items.length > 1 ? '<br>Tick everything that belongs to it.' : ''}</div>
+    ${items.length > 6 || _linkPick.taken.length || items.some(x => x.searchOnly) ? '<input id="link-q" type="text" aria-label="Search" placeholder="Search by name or amount" oninput="paintLinkPick()" style="margin-bottom:.5rem">' : ''}<div id="link-list" class="picking"></div><div id="link-bar" class="link-bar"></div>`;
+  paintLinkPick(); paintLinkBar();
   openModal('modal-txn-menu');
 }
 function paintLinkPick() {
   const p = _linkPick, q = ((document.getElementById('link-q')||{}).value || '').trim().toLowerCase(), num = parseFloat(q.replace(/[$,]/g,''));
-  const hit = p.items.map((x,i) => ({x,i})).filter(({x}) => !q || (x.label + ' ' + x.note).toLowerCase().includes(q) || (!isNaN(num) && Math.abs(Math.abs(x.amount) - num) <= 0.01)).slice(0, 40);
-  document.getElementById('link-list').innerHTML = hit.map(({x,i}) => { const d = p.off(x);
-    return `<div class="st-row" onclick="takeLink(${i})"><div class="st-main"><div class="st-name">${escHtml(x.label)}</div><div class="st-sub">${stDate(x.date)}${x.note?' · '+escHtml(x.note):''} · ${d <= 0.01 ? '<span class="ok">Same amount</span>' : `<span class="bad">${fmt(d)} different</span>`}</div></div><div class="st-amt${x.amount<0?' neg':''}">${fmt(x.amount)}</div></div>`; }).join('')
-    || `<div class="st-empty">${p.items.length ? 'Nothing matches that.' : escHtml(p.none)}</div>`;
+  const finds = x => (x.label + ' ' + (x.note||'')).toLowerCase().includes(q) || (!isNaN(num) && Math.abs(Math.abs(x.amount) - num) <= 0.01);
+  const hit = p.items.map((x,i) => ({x,i})).filter(({x}) => q ? finds(x) : !x.searchOnly || p.on.has(x.id)).slice(0, 40);
+  const line = (x, sub, attrs, cls) => `<div class="st-row${cls}"${attrs}>${attrs?'<i class="st-tick ti ti-check"></i>':''}<div class="st-main"><div class="st-name">${escHtml(x.label)}</div><div class="st-sub">${stDate(x.date)}${sub}</div></div><div class="st-amt${x.amount<0?' neg':''}">${fmt(x.amount)}</div></div>`;
+  document.getElementById('link-list').innerHTML = hit.map(({x,i}) => line(x, (x.note?' · '+escHtml(x.note):'') + (p.off(x) <= 0.01 ? ' · <span class="ok">Same amount</span>' : ''), ` onclick="tickLink(${i},this)" data-fp="1" aria-pressed="${p.on.has(x.id)}"`, p.on.has(x.id) ? ' picked' : '')).join('')
+    + (q ? p.taken.filter(finds).slice(0, 10).map(x => line(x, ' · ' + escHtml(x.why), '', '')).join('') : '')
+    || `<div class="st-empty">${q ? 'Nothing matches that.' : escHtml(p.none)}</div>`;
 }
-async function takeLink(i) {
+function tickLink(i, el) {
   const p = _linkPick, x = p && p.items[i]; if (!x) return;
-  if (p.off(x) > 0.01 && !confirm(`These are ${fmt(p.off(x))} apart. Link them anyway?`)) return;
+  if (!p.on.delete(x.id)) p.on.add(x.id);
+  el.classList.toggle('picked', p.on.has(x.id)); el.setAttribute('aria-pressed', p.on.has(x.id));
+  paintLinkBar();
+}
+const linkGap = p => Math.round((p.amt - p.items.filter(x => p.on.has(x.id)).reduce((t,x) => t + x.amount, 0)) * 100) / 100;
+function paintLinkBar() {
+  const p = _linkPick, el = document.getElementById('link-bar'); if (!p || !el) return;
+  el.hidden = !p.items.length;
+  const n = p.on.size, gap = linkGap(p), over = gap && (gap < 0) !== (p.amt < 0);
+  el.innerHTML = `<span style="color:var(${!n ? '--text2' : Math.abs(gap) <= 0.01 ? '--green' : '--amber'})">${!n ? 'Nothing ticked' : Math.abs(gap) <= 0.01 ? 'Adds up' : fmt(Math.abs(gap)) + (over ? ' too much' : ' still to find')}</span>
+    <button class="btn btn-primary" onclick="takeLinks()"${n ? '' : ' disabled'}>Link${n > 1 ? ' ' + n : ''}</button>`;
+}
+async function takeLinks() {
+  const p = _linkPick; if (!p || !p.on.size) return;
+  const gap = Math.abs(linkGap(p));
+  if (gap > 0.01 && !confirm(`These are ${fmt(gap)} apart. Link them anyway?`)) return;
   _linkPick = null; closeModal('modal-txn-menu');
-  await p.done(x.id);
+  await p.done([...p.on]);
 }
 
 // Open a record's editor from its reconcile fingerprint — one tap to fix a
