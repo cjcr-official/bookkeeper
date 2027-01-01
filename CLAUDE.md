@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **531** (see `version.json` — that file is the source of truth).
+Current version: **532** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -418,8 +418,7 @@ plus split/rejoin/fix-amount. **Anything logged from reconciliation is attribute
 the account being reconciled (v475)** — `activeReconBank()` (open statement's
 `bankKey`, else `_selBank`) feeds both halves: `renderReconBankPicker`'s
 **`opts.defaultBank`** pre-selects the Expense form's "Bank account" field
-(`addExpenseFromTxn` passes it and calls `onExpBankChange()` so the account's own
-categories load), and `tagFromRecon(fp, exact)` writes the same tag for the form-less
+(`addExpenseFromTxn` passes it), and `tagFromRecon(fp, exact)` writes the same tag for the form-less
 actions. **`defaultBank` is an argument, never a global (v491).** It used to be
 `_recDefaultBank`, which only `openExpenseModal` cleared — so a single "Add as
 expense" left it armed for the rest of the session and the next NEW invoice / loan /
@@ -592,9 +591,7 @@ reads its value through the same rule too, so the filter can't outlive the secti
 for one render. **Anything that surfaces the tag reads `reconBankChoices()`, never
 `knownPlaidBanks()`** — `test/modules.test.mjs` now asserts that. The
 tag exists only to steer reconciliation, so with Statements off it's dead weight on
-every form. `renderReconBankPicker` also CLEARS the select in that case, so
-`currentExpBank()` reads empty and the Expense form falls back to the global category
-list instead of a per-account one.
+every form. `renderReconBankPicker` also CLEARS the select in that case.
 
 **But an undrawn picker must never WRITE (v491).** Clearing the select makes
 `sel.value` read `''`, which is exactly what "— Any account —" reads as, so
@@ -1044,16 +1041,10 @@ alter table profiles add column if not exists hidden_modules jsonb default '[]':
 -- expense_categories: user-editable spending categories (jsonb array of strings).
 -- Source of truth; localStorage bk-expense-cats is now just a local cache.
 alter table profiles add column if not exists expense_categories jsonb;
--- account_categories: PER-BANK-ACCOUNT category lists (multi-bank). jsonb map
--- {item_id: [categories]}. In the Expense form, picking a Bank account shows
--- that account's categories first and every other one below them (v531; it used to hide
--- the rest, which looked like lost categories): getCategories(itemId) returns the account's own list
--- when set, else falls back to the global expense_categories. Copy-on-write — the
--- inline "Manage" panel (currentExpBank()-scoped) forks an account's list from the
--- global default on its first add/remove (saveCategories(arr, itemId)); other
--- accounts and single-bank users are untouched. App works before this runs
--- (accountCatMap() falls back to {}). A form with no one account behind it (bulk edit,
--- repeating expense) uses allCategories(), the general list plus every account's (v530).
+-- account_categories: RETIRED in v532. Each bank account used to keep its own category list,
+-- so a category added under one was missing everywhere else. The owner wants ONE list:
+-- expense_categories, read through getCategories(). mergeAccountCategories() folds any old
+-- lists into it at launch. Don't bring back per-account categories.
 alter table profiles add column if not exists account_categories jsonb default '{}'::jsonb;
 -- notify_hour: hour (America/Denver, 6–11) the recurring-due morning push fires.
 alter table profiles add column if not exists notify_hour integer default 8;
@@ -1521,8 +1512,8 @@ minute until the cache refreshes.
   blank back over the record. Reconciliation books expenses with method `'bank'` and
   category `'Prior-year refund'`, and invoice payments with method `'bank'`, none of
   which are in the corresponding option lists: opening one of those to fix a typo and
-  saving used to erase the field. Deleting a category older expenses still use, and
-  per-account category lists (switching the Bank account field), reach the same place.
+  saving used to erase the field. Deleting a category older expenses still use
+  reaches the same place.
   **`selectValuePreserving(sel, value)`** appends the stored value as its own labelled
   option instead — use it for ANY select fed from a record, never a bare
   `.value =`. It's wired into `exp-category` (via `renderCategoryOptions`),

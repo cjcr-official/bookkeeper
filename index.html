@@ -2600,7 +2600,6 @@ td .btn.btn-sm i{font-size:17px}
                directly under the Category dropdown (not a second overlay) so you can
                add/remove a category without leaving a half-typed expense. -->
           <div id="cat-manager-inline" hidden style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.65rem .7rem;margin-top:.5rem;background:var(--bg2)">
-            <div id="cat-manager-scope" style="display:none;font-size:11px;font-weight:600;color:var(--text3);margin-bottom:.5rem;"></div>
             <div style="display:flex;gap:.5rem;margin-bottom:.6rem">
               <input id="new-cat" type="text" placeholder="New category name" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();addCategory()}">
               <button class="btn btn-primary btn-sm" type="button" onclick="addCategory()">Add</button>
@@ -2615,8 +2614,8 @@ td .btn.btn-sm i{font-size:17px}
       <!-- The connected (Plaid) bank is the ONLY account concept on this form. The old
            chart-of-accounts "Account" select was removed in v472 — its list page was
            already gone, and having two "account" fields was just confusing. -->
-      <div class="form-group" id="exp-recon-bank-group" style="display:none"><label>Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears — sets its categories)</span></label>
-        <select id="exp-recon-bank" onchange="onExpBankChange()"></select>
+      <div class="form-group" id="exp-recon-bank-group" style="display:none"><label>Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears)</span></label>
+        <select id="exp-recon-bank"></select>
       </div>
       <div class="form-group" id="exp-gift-group" style="display:none"><label>Paid with a gift card?</label>
         <select id="exp-gift" onchange="onExpGiftChange()"></select>
@@ -3552,6 +3551,7 @@ async function loadAllData() {
   // account separation survives the removal of the matched_fps inference. Idempotent
   // and fire-and-forget (writes only when it finds new tags to add).
   migrateReconTags();
+  mergeAccountCategories();
 
   if (!_dataLoadFailed) await migrateInvoiceNumbers();   // normalize any YYYYNN → YYNN before rendering
 }
@@ -7208,7 +7208,7 @@ function bulkFieldRow(label, inner){
 }
 function bulkExpFieldsHTML(){
   const multiBank = !!reconBankChoices().length;   // Statements off → no Paid-from row
-  const cats = allCategories();   // the selection can span bank accounts
+  const cats = getCategories();
   return bulkFieldRow('Category',
       `<select id="bulk-exp-category"><option value="">— Leave unchanged —</option>${cats.map(c=>`<option>${escHtml(c)}</option>`).join('')}</select>`)
     + bulkFieldRow('Payment method',
@@ -7456,53 +7456,47 @@ function renderExpenses() {
   }
 }
 
-// Per-account expense categories (multi-bank). profile.account_categories is a map
-// {item_id: [categories]}; when an account has its own list it OVERRIDES the global
-// expense_categories in the expense form, else the account falls back to the global
-// default. Copy-on-write: the first edit made while a bank account is selected forks
-// that account's list from the current global default. App works before the column
-// migration runs (accountCatMap() -> {}).
-function accountCatMap(){ return (profile && profile.account_categories && typeof profile.account_categories==='object') ? profile.account_categories : {}; }
-// The bank account currently chosen in the expense form ('' = Any / none picked).
-function currentExpBank(){ return (document.getElementById('exp-recon-bank')||{}).value || ''; }
-
-function getCategories(itemId) {
+// One list of expense categories, whatever bank account is picked (v532).
+function getCategories() {
   const DEFAULT_CATS = ['Advertising','Bank Fees','Contract Labor','Equipment','Insurance','Meals & Entertainment','Office Supplies','Professional Services','Rent','Software & Subscriptions','Travel','Utilities','Other'];
-  // A bank account with its own category list overrides the global default.
-  if (itemId) { const m = accountCatMap()[itemId]; if (Array.isArray(m) && m.length) return m.slice(); }
   // Source of truth is the synced profile copy (survives iOS clearing the PWA's
   // local storage + syncs across devices). localStorage is just a local cache.
   if (profile && Array.isArray(profile.expense_categories) && profile.expense_categories.length) return profile.expense_categories.slice();
   try { const s = lsGet('bk-expense-cats'); if (s) { const a = JSON.parse(s); if (Array.isArray(a) && a.length) return a; } } catch(e){}
   return DEFAULT_CATS.slice();
 }
-// Every category the user has, the general list first and then what each bank account
-// added. For a form with no single bank account behind it: a category added with an
-// account picked lives only in that account's list, so the general one never shows it.
-function allCategories() {
+// The old per-account lists and then the general one, no repeats. Theirs lead because a new
+// expense starts on the first category, and it should be the one it started on before.
+function foldCategories(list, byAccount) {
   const seen = new Set();
-  return [getCategories(), ...Object.values(accountCatMap())].flat().filter(c => {
+  return [...Object.values(byAccount || {}), list].flat().filter(c => {
     const k = String(c || '').trim().toLowerCase();
     return k && !seen.has(k) && seen.add(k);
   });
 }
+// Each bank account used to keep a list of its own. Fold those into the one list. An old list
+// is dropped only once the save that holds its categories has worked; otherwise the next
+// launch tries again.
+async function mergeAccountCategories() {
+  const old = profile && profile.account_categories;
+  if (!old || typeof old !== 'object' || !Object.keys(old).length || _loadFailed.includes('profiles')) return;
+  const mine = getCategories(), all = foldCategories(mine, old);
+  profile.expense_categories = all;
+  lsSet('bk-expense-cats', JSON.stringify(all));
+  const r = await updateProfileJson('expense_categories', fresh => foldCategories(fresh.length ? fresh : mine, old), []);
+  if (r.error) { console.error('category merge', r.error); return; }
+  const kept = new Set(r.next.map(c => c.trim().toLowerCase()));
+  await updateProfileJson('account_categories', map => {
+    for (const k of Object.keys(map)) if ((map[k] || []).every(c => kept.has(String(c || '').trim().toLowerCase()) || !String(c || '').trim())) delete map[k];
+    return map;
+  });
+}
 // Persist to the profile (durable + synced) and cache locally. Fire-and-forget;
-// works in-session even before the DB column migration is run (see CLAUDE.md). Pass
-// an itemId to save that account's own list (into account_categories); omit it for
-// the global default.
-async function saveCategories(arr, itemId) {
+// works in-session even before the DB column migration is run (see CLAUDE.md).
+async function saveCategories(arr) {
   // A failed category save used to go to console.error only, so it looked exactly
   // like a successful one — the category came back on the next launch with no
-  // explanation. Both branches now tell the user.
-  if (itemId) {
-    if (profile) profile.account_categories = { ...accountCatMap(), [itemId]: arr.slice() };
-    // Only THIS account's key is written, so another account's list can't be lost.
-    const { error } = await updateProfileJson('account_categories', map => {
-      map[itemId] = arr.slice(); return map;
-    });
-    if (error) { console.error('account category save failed', error); showToast('Could not save categories: ' + (error.message||'unknown error'), 'error'); }
-    return;
-  }
+  // explanation.
   const base = getCategories();                    // what this device started from
   if (profile) profile.expense_categories = arr.slice();
   lsSet('bk-expense-cats', JSON.stringify(arr));
@@ -7520,8 +7514,8 @@ async function saveCategories(arr, itemId) {
 // needed: reconciliation books expenses with method 'bank' and category
 // 'Prior-year refund', and invoice payments with method 'bank', none of which appear
 // in the corresponding option lists. Open one of those to fix a typo, save, and the
-// category or payment method is gone. Per-account category lists (and deleting a
-// category that older expenses still use) reach the same place.
+// category or payment method is gone. Deleting a category that older expenses still
+// use reaches the same place.
 //
 // Appending the stored value as its own option preserves the record and shows the
 // user it isn't a standard choice. Built with createElement/textContent so an
@@ -7541,27 +7535,13 @@ function selectValuePreserving(sel, value) {
 function renderCategoryOptions(selected) {
   const sel = document.getElementById('exp-category');
   if (!sel) return;
-  const cats = getCategories(currentExpBank());
+  const cats = getCategories();
   const cur = selected || sel.value;
-  // The account's own list leads, and everything else follows it. Showing only the account's
-  // list hid any category added elsewhere, which looked like it had been lost.
-  const own = new Set(cats.map(c=>String(c).trim().toLowerCase()));
-  const rest = allCategories().filter(c=>!own.has(c.trim().toLowerCase()));
-  const opts = a => a.map(c=>`<option>${escHtml(c)}</option>`).join('');
-  sel.innerHTML = opts(cats) + (rest.length && currentExpBank() ? `<optgroup label="Other categories">${opts(rest)}</optgroup>` : opts(rest));
+  sel.innerHTML = cats.map(c=>`<option>${escHtml(c)}</option>`).join('');
   // Falls back to the first category only when there is genuinely nothing to keep
-  // (a brand-new expense); an existing category is never dropped for not being in
-  // the account's list — switching the Bank account field used to do exactly that.
+  // (a brand-new expense); an existing category is never dropped for not being listed.
   selectValuePreserving(sel, cur || cats[0] || '');
 }
-// Bank account changed in the expense form: reshow the categories for that account
-// (resetting to its list) and refresh the inline manager if it's open.
-function onExpBankChange() {
-  renderCategoryOptions();
-  const mgr = document.getElementById('cat-manager-inline');
-  if (mgr && !mgr.hasAttribute('hidden')) renderCatList();
-}
-
 function renderExpInvoiceOptions(selectedId) {
   const sel = document.getElementById('exp-invoice');
   if (!sel) return;
@@ -7585,29 +7565,22 @@ function toggleCatManager() {
   else el.setAttribute('hidden','');
 }
 function renderCatList() {
-  const bank = currentExpBank();
-  const cats = getCategories(bank);
+  const cats = getCategories();
   const el = document.getElementById('cat-list');
-  // When a bank account is picked, name whose categories you're editing (the edit
-  // forks that account's own list on first change; other accounts are untouched).
-  const hdr = document.getElementById('cat-manager-scope');
-  if (hdr) { hdr.textContent = bank ? ('Categories for ' + bankDisplayName(bank)) : ''; hdr.style.display = bank ? '' : 'none'; }
   el.innerHTML = cats.map((c,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:.6rem .15rem;border-bottom:1px solid var(--border)"><span>${escHtml(c)}</span><button class="btn btn-sm btn-danger" onclick="removeCategory(${i})"><i class="ti ti-trash"></i></button></div>`).join('') || '<div style="color:var(--text3);padding:.6rem 0">No categories</div>';
 }
 function addCategory() {
   const inp = document.getElementById('new-cat');
   const name = (inp.value||'').trim();
   if (!name) return;
-  const bank = currentExpBank();
-  const cats = getCategories(bank);
+  const cats = getCategories();
   if (cats.some(c=>c.toLowerCase()===name.toLowerCase())) { showToast('Category already exists','error'); return; }
-  cats.push(name); saveCategories(cats, bank); inp.value='';
+  cats.push(name); saveCategories(cats); inp.value='';
   renderCatList(); renderCategoryOptions();
 }
 function removeCategory(i) {
-  const bank = currentExpBank();
-  const cats = getCategories(bank);
-  cats.splice(i,1); saveCategories(cats, bank);
+  const cats = getCategories();
+  cats.splice(i,1); saveCategories(cats);
   renderCatList(); renderCategoryOptions();
 }
 
@@ -7726,7 +7699,7 @@ function openExpenseModal(exp) {
   renderGiftPicker(e.id);
   renderCategoryOptions(e.category||'');
   renderExpInvoiceOptions(e.invoice_id||'');
-  document.getElementById('exp-category').value = e.category||(getCategories(currentExpBank())[0]||'Other');
+  document.getElementById('exp-category').value = e.category||(getCategories()[0]||'Other');
   document.getElementById('exp-amount').value = e.amount||'';
   // Method is a fixed five-option list, but reconciliation books expenses as 'bank'
   // — assigning that plainly would blank the field and the save would persist it.
@@ -7788,9 +7761,7 @@ function reconBankChoices() {
 function renderReconBankPicker(selectId, groupId, fp, opts) {
   const sel = document.getElementById(selectId), grp = document.getElementById(groupId);
   if (!sel || !grp) return;
-  // Statements off → hide and clear, so downstream readers (currentExpBank →
-  // per-account categories) fall back to the global list. Covers all five pickers:
-  // expense, invoice, bill.
+  // Statements off → hide and clear. Covers the expense, invoice and bill pickers.
   if (isModuleHidden('statements')) { grp.style.display = 'none'; sel.innerHTML = ''; return; }
   const banks = reconBankChoices();
   // Nothing known yet (fresh launch / iOS cleared local storage): hide for now, then
@@ -8219,7 +8190,7 @@ function openRecurEdit(kind, rec) {
   } else {
     expF.style.display='';
     const csel = document.getElementById('recur-exp-category');
-    csel.innerHTML = allCategories().map(c=>`<option>${escHtml(c)}</option>`).join('');
+    csel.innerHTML = getCategories().map(c=>`<option>${escHtml(c)}</option>`).join('');
     selectValuePreserving(csel, d.category||'Other');
     document.getElementById('recur-exp-vendor').value = d.vendor||'';
     document.getElementById('recur-exp-amount').value = d.amount!=null?d.amount:'';
@@ -10652,12 +10623,10 @@ function addExpenseFromTxn(idx) {
   document.getElementById('exp-vendor').value = cleanBankDesc(t.description).slice(0, 40);
   document.getElementById('exp-method').value = 'Debit Card';
   document.getElementById('exp-desc').value = (t.description||'').slice(0, 120);
-  // This charge cleared the account being reconciled, so pre-select it (and pull that
-  // account's category list with it). Re-render because openExpenseModal already drew
+  // This charge cleared the account being reconciled, so pre-select it. Re-render because openExpenseModal already drew
   // the picker with no default. Passed as an argument, never parked in a global —
   // see the defaultBank note on renderReconBankPicker.
   renderReconBankPicker('exp-recon-bank', 'exp-recon-bank-group', null, { defaultBank: activeReconBank() });
-  onExpBankChange();
   _recPairTxn = idx;
 }
 
