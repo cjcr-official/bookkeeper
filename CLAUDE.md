@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **521** (see `version.json` — that file is the source of truth).
+Current version: **522** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -105,19 +105,18 @@ occurrences the user actually marked paid / entered an amount for — and they n
 touch P&L: a bill isn't a business expense and a paycheck isn't revenue, they only
 have to reconcile against the bank. NOTE this cuts both ways: a recorded paycheck
 that does NOT clear the account being reconciled will surface as unmatched "in your
-books" (set it aside with the eye-off, or "Paid from"-tag it to the bank it really
+books" (set it aside, or "Paid from"-tag it to the bank it really
 lands in). It writes
 a per-month audit result: `profiles.audited_months` (jsonb, keyed
 `{accountId: {"YYYY-MM": {passed, at}}}`) — a month "passes" when nothing is
-unmatched. The page shows a 12-month grid of ✅/⚠️/· marks with ‹ › year arrows
+unmatched. The page lists the year's months, newest first, with ‹ › year arrows
 (`renderAuditBlock` keeps the year the user is BROWSING when it's re-drawn with no
 month — the passive callers are `refreshLiveAudit` finishing, `renderPlaidBlock` and
 `plaidSelectBank`, and defaulting those to the current year yanked the grid off 2025 a
 second after the owner pressed ‹, v492);
 **tap a month to pull & reconcile it**, or use **"Check the last 12 months"**
 (`plaidCheckYear`) — one ranged Plaid pull, bucketed by month, every month run
-through `reconcileMatch` and stamped into the audit grid, ending on a summary of
-the months that need attention (tap a chip to open one). All per-month state
+through `reconcileMatch` and stamped onto the month list, which IS the result. All per-month state
 persists in `profiles.plaid_recon` (there's no PDF sidecar): `manual_matches`,
 `unmatch_t/r` (both sides of an Unlink — `unmatchByIdx` parks them for MANUAL pairs
 too, not just auto ones: dropping the `manual_matches` entry alone let the auto passes
@@ -242,7 +241,7 @@ about.
 **Wash (v518) — a charge and its refund explain each other.** A purchase that was
 refunded is two bank lines with nothing for the books on either side. `washFromTxn`
 (⋯ menu; leads the menu when a counterpart is already in hand) or ticking bank lines
-that net to zero (match bar → Wash, which also covers one charge ↔ several refunds)
+that net to zero (Link several → Wash, which also covers one charge ↔ several refunds)
 saves `{id, lines:[{m, k:txnKey}]}`. Rules:
 1. **It writes no record.** If the purchase is ALREADY a matched expense, washing would
    strand that expense in the P&L, so the picker offers `applyReimburseFromTxn` instead.
@@ -258,16 +257,36 @@ saves `{id, lines:[{m, k:txnKey}]}`. Rules:
 Cash records are NOT excluded from matching — this business deposits cash income,
 so a cash-paid invoice hits the bank as a deposit and reconciles like everything
 else (several cash payments deposited together match via the combo pass). A
-record that genuinely never hits the bank is set aside per month via the eye-off
-button (`skip_fps`).
-The **"Find any record"** search (`searchOtherRecs` over
-`_recState.searchPool`) covers EVERY record with its status — matched here,
-matched in another month (button opens that month), set aside (cash/user, with
-Restore), in this month's list, or unmatched in another month (actionable
-checkbox row) — and, before typing, auto-surfaces unmatched records dated within
-±18 days of the month, so "an expense is missing" always has a visible answer.
+record that genuinely never hits the bank is set aside per month from its
+sheet (`skip_fps`).
+The **Find** tab (`searchOtherRecs` over `_recState.searchPool`) covers EVERY record with
+its status, and a tap opens what can be done about it. Before typing it shows unmatched
+records dated within ±18 days of the month, so "an expense is missing" always has a visible
+answer.
+
+**The Statements screen (v522, rebuilt at the owner's request).** Two levels:
+1. **The months** (`#rec-audit`, `renderAuditBlock`): a bank switcher, then one row per month
+   saying Matched / N to sort out / Not checked. N (`_monthLeft`) lives in memory for the
+   session only; what's stored is still just pass/fail.
+2. **One month** (`#rec-result`, `renderReconcile`): **To sort out | Done | Find**. On a phone
+   it replaces the list (`.month-open` on `#page-accounts`; Android back and a tap on the tab
+   both return). From 1000px the two sit side by side.
+
+Rules:
+- **Rows carry no buttons or checkboxes.** Every line is the same row (`row()`), and
+  `stTap` opens what its `data-act` names: `openTxnMenu` for a bank line, `openRecMenu` for a
+  record, `openMatchedMenu` for a matched pair. Put a new action in one of those sheets.
+- **Linking one to one** is a picker (`linkTxn` / `linkRec`), same amount first, which asks
+  before joining different amounts. **Link several** is a mode in the month's ⋮ menu; its
+  ticks live in `_recPicks`, not in the page, so searching can't lose them. Both end in
+  `linkPair()`, the one place an explicit match is saved and tagged to its bank.
+- **`_openMonth` decides what may be drawn.** A pull or save that lands after the owner went
+  back, changed month or switched bank still stamps its verdict but must not draw. Anything
+  that invalidates the open month calls `dropMonthView()`.
+- **A date shows its year only when it isn't this year** (`stDate`), so rows stay on one line.
+
 Three anti-false-alarm rules: (1) the CURRENT month stamps pass/fail like any
-other month, so its grid dot shows discrepancies on load — `refreshLiveAudit`
+other month, so its row shows discrepancies on load — `refreshLiveAudit`
 quietly re-checks it (and LAST month) whenever the Statements page opens,
 re-pulling when the session copy is over 10 minutes old; failures are
 silent. It pulls **three** months and stamps **two** (v489): a month's verdict
@@ -276,20 +295,18 @@ hand was a weaker test than opening it — a record dated the 1st that the bank
 posted on the 31st before stayed unforgiven and the grid painted an amber dot that
 turned green the instant the owner tapped the month. Month−2 is context only and is
 never stamped, or the same gap just moves down one and the regress never ends.
-Still one ranged call. Its on-screen status pill reads
-"In progress" rather than "Needs review", since mid-month unmatched records are
-usually just bank lag;
+Still one ranged call;
 (2) an out-of-period record isn't called a stray if its own month accounts for
 it — `monthReconcile(m, bank)` recomputes an adjacent month from the session
 cache and `accountedFpsOf` reads what it matched OR set aside (fallback: that
 month's stamped audit); such records render as
-"accounted for on the <Mon> statement" instead of unmatched;
+"Matched in <month>" instead of unmatched;
 (3) **cross-month settlement (v488)** — see below. Each
-unmatched bank line has a labeled ⋯ menu (`openTxnMenu`) that records the line
+unmatched bank line opens a sheet when tapped (`openTxnMenu`, called the ⋯ menu below) that records the line
 into the books and explicit-pairs it via `manual_matches`. **Every action follows the
 section it files into (v483)** — expense/reimbursement/prior-year-refund need
 `expenses`, prior-year-payment needs `invoicing`, bill and
-paycheck need `budget`, loan payment needs `loan` (and at least one saved loan);
+paycheck need `budget`;
 owner draw/contribution and the gift-card split have no module of their own and
 always show. **The menu is one screen in three sections (v510–511).** Nine actions, each under a
 two-sentence explanation, spread over three headers, meant the owner read the whole
@@ -300,8 +317,9 @@ which is the question the user is actually answering:
 
 | Section | Holds | Why |
 |---|---|---|
-| **Business** | build an invoice, build an expense, loan payment, owner draw/contribution, reimbursement, gift-card credit, prior-year payment/refund | hits the ledgers and the P&L |
+| **Business** | build an invoice, build an expense, owner draw/contribution, reimbursement, gift-card credit, prior-year payment/refund | hits the ledgers and the P&L |
 | **Budget** | bill payment, paycheck | Budget-tab records that NEVER touch the P&L — a bill isn't a business expense, a paycheck isn't revenue; they exist so the account still reconciles |
+| **Already recorded** | link to a record I have | nothing new is written; leads only when a record has the same amount |
 | **Cancels out** | wash | bank line ↔ bank line; writes to no books, but IS an answer to "what is this?" |
 | **Tools** | split / rejoin / fix amount | records NOTHING — edits the bank line itself, so it isn't an answer to "what is this?" at all |
 
@@ -332,8 +350,7 @@ money and the day, not the story, and "REGULAR DEPOSIT" is not a line item anyon
 should print. If you add another way in from here, open the form; don't write the
 record for them. The actions: Add as expense
 (pre-fills the expense modal; `_recPairTxn` makes `saveExpense` pair it), owner
-draw/contribution, gift-card split, prior-year income/refund, **Loan payment**
-(`loanPayFromTxn` → pick a loan; records a `loans.payments` row and pairs it),
+draw/contribution, gift-card split, prior-year income/refund,
 **Bill payment** (`billPayFromTxn` → pick one of the statement month's unpaid
 budget bills; flips `bill_paid` and pairs it — plus **"New bill from this charge"**
 (v478): `newBillFromTxn` renders a small inline form in the same menu shell,
@@ -405,9 +422,8 @@ two banks that's a wrong "Paid from" written without the user touching the field
 record stops matching the bank it really cleared, and that bank's month fails on an
 unexplained line. A per-form default has to be passed per call, or every other form
 inherits it. It never overrides a tag the
-user already set, and passes `exact` for loan payments / bill months so one occurrence
-can't retag its whole parent. (The Loan/Bill charge actions only appear when the user
-has loans / budget bills.) **Two ways to book a customer reimbursement, never both
+user already set, and passes `exact` for bill months so one occurrence
+can't retag its whole parent. **Two ways to book a customer reimbursement, never both
 for the same cost:** the invoice route (bill it, link the expense via `invoice_id` +
 `reimbursed`, so `invoiceRevenue` nets it out) OR the deposit route above (a negative
 expense). `reimburseFromTxn` deliberately does NOT set the original's `reimbursed`
@@ -417,7 +433,7 @@ it twice. Matching itself never silently alters records — only the
 records) cap their candidate pool at the 30 nearest-by-date so a big ledger can't
 freeze the page.
 
-**Plaid bank sync:** the reconcile card (`#rec-plaid`) sits directly on the
+**Plaid bank sync:** the bank switcher (`#rec-plaid`) sits at the top of the
 page. "Connect a bank" lazy-loads Plaid Link
 (`cdn.plaid.com`), and the Worker mints a link token (`/plaid/link-token`),
 exchanges the returned `public_token` for a long-lived `access_token`
@@ -488,8 +504,7 @@ sub-line so both stay visible. Works before the migration (`bankLabels()` → `{
 The non-sensitive bank names are mirrored (comma-joined) to
 `profiles.plaid_institution` for legacy UI, but `banks` is the source of truth.
 
-**Per-bank reconciliation (v276+):** the Statements card is a **clickable list of
-banks** — tapping one sets `_selBank` (the selected `item_id`), and the audit grid +
+**Per-bank reconciliation (v276+):** banks are a **row of buttons** — tapping one sets `_selBank` (the selected `item_id`), and the audit grid +
 "Check all 12 months" + month taps all act on THAT bank only. `plaidSelectBank()`
 must redraw the new bank's audit grid **synchronously** (`renderAuditBlock` reads the
 in-memory `audited_months`, no network) before kicking off the async
@@ -532,12 +547,10 @@ each bank + "Any bank". The map key folds recurring records to their parent
 tag on a loan or bill covers all its occurrences; one-off records key by full fp.
 **Exact (per-occurrence) overrides (v470+):** `recBankFor(fp)` checks the FULL fp
 first and only then the folded parent, and `setReconBank(fp, itemId, exact)` writes
-the full fp when `exact` is true. That's what lets ONE loan payment clear a different
-account than the loan's usual one — without exact-first, tagging a single payment
-would silently retag every payment on that loan. `renderReconBankPicker`/
-`applyReconBankPicker` take `{exact, anyLabel}` for this (the Loan tab uses it; a
-blank pick means "inherit the parent", which is why the blank option is labelled
-"Same as the loan"). Non-loan records are unaffected — their exact and folded keys
+the full fp when `exact` is true. That's what lets ONE bill month clear a different
+account than the bill's usual one — without exact-first, tagging a single month
+would silently retag every month of that bill. `renderReconBankPicker`/
+`applyReconBankPicker` take `{exact, anyLabel}` for this. Other records are unaffected — their exact and folded keys
 are identical. The
 app works before the column migration (`reconBankMap()` → `{}`).
 
@@ -564,8 +577,7 @@ from a manual match later — both write `recon_bank`, the single attribution so
 
 **They also follow the Statements section (v483).** `reconBankChoices()` is
 `knownPlaidBanks()` minus a `isModuleHidden('statements')` gate, and it's the single
-rule behind all of them — the five per-record pickers (expense, invoice, loan, loan
-payment, bill) via `renderReconBankPicker`, the bulk-edit "Paid from" row, and (v492)
+rule behind all of them — the per-record pickers (expense, invoice, bill) via `renderReconBankPicker`, the bulk-edit "Paid from" row, and (v492)
 the **Expenses tab's Account switcher**, which had been reading `knownPlaidBanks()`
 directly and so went on filtering the list by an attribution nothing else was still
 showing. That row is JS-managed, so it carries no `data-module` attribute for
@@ -670,7 +682,7 @@ node --input-type=module --check < worker/push-cron.js
 **GitHub runs all of this on every pull request and every push to `main`**
 (`.github/workflows/test.yml`, v521). It picks up `test/*.test.mjs` by itself.
 
-Nineteen test suites run the SHIPPED code (they extract functions out of `index.html` by
+Seventeen test suites run the SHIPPED code (they extract functions out of `index.html` by
 brace-matching and eval them with stubbed globals — no copy-paste, no build step):
 
 ```bash
@@ -686,9 +698,7 @@ node test/forms.test.mjs       # a save must not blank a select value it didn't 
                                #   + what a collapsed form fold states and what stays typeable
 node test/dates.test.mjs       # "what day is it" — local calendar dates, never UTC
 node test/home.test.mjs        # Home's refresh contract + its fold controls
-node test/loan.test.mjs        # the amortization engine, against closed-form annuities
 node test/budget.test.mjs      # paydays, bill months, and what a paid bill actually cost
-node test/time.test.mjs        # Time Clock: a punch belongs to its LOCAL day
 node test/a11y.test.mjs        # tappable divs stay operable through every redraw
 node test/saving.test.mjs      # partial failures, double taps, and what a save may not overwrite
 node test/signup.test.mjs      # nobody registers without an invite — and it fails CLOSED
@@ -823,10 +833,6 @@ pure and only ADDS tags, so it drops straight into `apply(fresh)`. **Every write
 collection column goes through `updateProfileJson` — grep for
 `.upsert({ id: currentUser.id` before adding another.**
 
-`loans.payments` is the same kind of column on another table (fixed v520):
-**`updateLoanPayments(loan, apply)`** is its only writer. It re-reads first and refuses to
-write if it can't.
-
 **Saving rules (v520, `test/saving.test.mjs`).** From an audit that ran every form against
 a database that could fail on purpose:
 1. **A failed write is never a removal.** `syncInvoiceExpenses` listed a row as kept only
@@ -879,8 +885,14 @@ correct semantics for a single value, so they still write directly.
 
 ### Sections — every tab can be switched off, so every section must stand alone
 
+**Time Clock and Loans were removed in v522 at the owner's request. Don't bring them back.**
+Their rows were not deleted: `time_entries` and `loans` still load into `cache`, so they're in
+the backup and `deleteAccount` still covers them, and recorded loan payments (fp `l:…`) are
+still match candidates, or every past month that balanced on one would turn amber. Nothing
+creates or edits either any more; a new loan payment at the bank is recorded as an expense.
+
 `MODULES` (one entry per switchable section: `invoicing`, `expenses`, `mileage`,
-`time`, `jobs`, `budget`, `statements`, `loan`) maps a module id → the nav page(s) it
+`jobs`, `budget`, `statements`) maps a module id → the nav page(s) it
 owns. **A module can own NO page** — `jobs` (Jobs & Calendar) lives entirely on Home,
 so its `pages` is `[]`; `hiddenPagesSet()` then adds nothing and every gate is a
 `data-module` attribute or an `isModuleHidden('jobs')` check. Don't invent a nav tab
@@ -936,10 +948,10 @@ its own:
   unstamped on purpose — the existing window-expiry branch clears the row 30 min
   later, and until then re-enabling the section still lets it land.
 - **Home's shared surfaces** — the Upcoming card and the month calendar draw from
-  several sections at once (events, invoice due dates, recurring runs, budget bills,
-  loan payments), so they carry `data-module-all` and only vanish when every source
+  several sections at once (events, invoice due dates, recurring runs, budget
+  bills), so they carry `data-module-all` and only vanish when every source
   is off. **Each card lists exactly what it actually draws from**: the calendar gets
-  `jobs invoicing expenses budget loan`, Upcoming gets the same MINUS `budget`
+  `jobs invoicing expenses mileage budget`, Upcoming gets the same MINUS `budget`
   (`renderUpcoming` has no budget-bill rows, so tagging it with `budget` would leave
   a permanently-empty card on Home for someone running Budget on its own). The "new
   event" buttons inside them carry `data-module="jobs"` on their own. With Jobs off
@@ -969,13 +981,13 @@ its own:
 - **Leaving Home with nothing to draw** read as a broken app, so `#dash-all-off`
   explains it and links to Settings → Sections. Its display is JS-managed from
   `applyModuleVisibility` — that's why it has no `data-module` tag. **The trigger is
-  `HOME_MODULES`, not "every module is hidden" (v498):** `time` and `statements` own
-  a tab and draw NOTHING on Home, so running only the Time Clock left the page blank
+  `HOME_MODULES`, not "every module is hidden" (v498):** `statements` owns
+  a tab and draws NOTHING on Home, so running only that left the page blank
   with the explanation still suppressed — the exact failure the card exists to
-  prevent. `HOME_MODULES` is the six ids used inside `#page-dashboard`, and
+  prevent. `HOME_MODULES` is the five ids used inside `#page-dashboard`, and
   `test/modules.test.mjs` pins it against the markup: **put a new section on Home and
   you must add its id there**, or its blank state goes unexplained. `paintHomeEmptyCard`
-  also switches the copy — telling someone running the Time Clock that "every section
+  also switches the copy — telling someone running Statements that "every section
   is switched off" is plainly false, so it names what they have on and where it lives.
 
 `test/modules.test.mjs` pins all of this, including a static check that every module
@@ -1011,7 +1023,7 @@ alter table profiles add column if not exists base_address text;
 alter table profiles add column if not exists logo text;
 alter table profiles add column if not exists push_subscription jsonb;
 -- hidden_modules: which Sections (tabs) the user switched OFF, as a jsonb array of
--- MODULES ids e.g. '["loan","budget"]'. This column was in use since the Sections
+-- MODULES ids e.g. '["mileage","budget"]'. This column was in use since the Sections
 -- feature shipped but went undocumented until v483 — worth actually running, because
 -- without it the choice lives only in localStorage, and iOS clears an installed PWA's
 -- local storage, so the hidden tabs silently come back. The app works before this
@@ -1045,16 +1057,16 @@ alter table profiles add column if not exists pay_instructions text;
 -- AM/PM) or '24' (24-hour / military). Toggled in Settings → Appearance.
 alter table profiles add column if not exists time_format text default '12';
 -- Per-section logo control. The business logo can be shown/hidden independently
--- per printable output, so e.g. invoices keep the logo while loan slips don't.
+-- per printable output, so invoices can keep it while reports don't.
 -- All default on (unset/null = on, so the app works before the migration runs).
 --   report_logo  → P&L, Expense Summary, Budget (the financial reports). NO UI
 --                  toggle any more (the Appearance row was removed) — unset/null
 --                  reads as on, so these reports just print the logo. The column
 --                  is still honored by reportDoc's fallback if it was ever set.
 --   invoice_logo → invoice PDFs. Toggled in Settings → Sections → Invoices.
---   loan_logo    → loan payment slips & summaries. Settings → Sections → Loan.
+--   loan_logo    → unused since v522 (Loans removed).
 -- reportDoc() takes a showLogo arg (falls back to report_logo when omitted, so
--- P&L/Expense/Budget are unchanged); the loan builder passes loan_logo, the
+-- P&L/Expense/Budget are unchanged); the
 -- invoice builder gates on invoice_logo. Per-section toggles live in the Sections
 -- panel: an enabled module row is tappable to expand its own settings drawer
 -- (renderModuleToggles → moduleHasSettings/sectionSettingsHTML/toggleSectionLogo).
@@ -1153,12 +1165,7 @@ create table if not exists store_credits (
 alter table store_credits enable row level security;
 create policy "store_credits_own" on store_credits for all using (auth.uid() = user_id);
 
--- time_entries: standalone punch clock (Time Clock section). A row is one punch —
--- clock_in set on Clock In, clock_out set on Clock Out (null = currently clocked in,
--- shown live in the punch card). Duration is DERIVED (clock_out − clock_in), never
--- stored, so it stays correct across phone sleep/reload. rate = the hourly rate for
--- billing (defaults from profiles.hourly_rate at punch time; editable per entry).
--- Selected entries can be billed onto a new invoice (one line each: hours × rate).
+-- time_entries: the old Time Clock's punches. Feature removed v522, rows kept (see Sections).
 create table if not exists time_entries (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
@@ -1170,34 +1177,11 @@ create table if not exists time_entries (
 );
 alter table time_entries enable row level security;
 create policy "time_entries_own" on time_entries for all using (auth.uid() = user_id);
--- default hourly rate for the Time Clock (set on the Time page; prefills new punches)
+-- unused since v522
 alter table profiles add column if not exists hourly_rate numeric;
 
--- loans: the Loan tab's saved loans (calculator + payment tracker). Each row is one
--- loan; rate_steps holds adjustable-rate changes [{month,date,rate}] and payments the
--- recorded actual payments [{id,date,amount,note}] (jsonb, written only through
--- updateLoanPayments). computeLoan() amortizes it; loanActual()
--- applies the recorded payments to derive the true remaining balance. Loan payment
--- due dates also surface on the Dashboard calendar + Upcoming card.
--- PAYING IT OFF (v500): `remaining` is the balance as of the LAST PAYMENT, and paying
--- exactly that figure later can NEVER clear the loan — the payment settles the month's
--- interest first, so what's left is B - (B - B*r) = B*r, precisely one month's interest,
--- every time. (Reported from the field: a $58,502.48 balance paid a month later left
--- $195.01 owing at 4%.) So the Remaining Balance card is labelled "as of <date>", a
--- "Pay off today" row quotes balance + accrued interest, and the payment sheet has a
--- "Pay off in full" button that RE-QUOTES as the date field changes — one fixed number
--- would recreate the same trap. loanAccruedSince() must charge interest exactly the way
--- loanActual() does (whole months, rate in effect, keyed off the last DATED payment),
--- because the figure it quotes is the figure the user then records: if they drifted by a
--- cent the button would leave a residue, i.e. the same bug with a button on it.
--- test/loan.test.mjs pins that recording the quote zeroes the balance on every date.
--- The engine (computeLoan / loanActual / loanForwardSchedule / loanRateOn) is PURE
--- and is the only compound arithmetic in the app — every figure the tab shows comes
--- out of it, and a wrong one doesn't throw, it just misstates what is owed.
--- `test/loan.test.mjs` checks it against closed-form annuities rather than against
--- itself: the payment, per-row interest/principal splits, 0% and ARM cases, and the
--- load-bearing claim that an on-time payer's forward projection reproduces the
--- original remaining schedule exactly. Extend it when you touch the math.
+-- loans: the old Loans tab. Feature removed v522; rows kept and read-only (see Sections).
+-- `payments` [{id,date,amount,note}] is still read by reconcileMatch.
 create table if not exists loans (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
@@ -1260,7 +1244,7 @@ create policy "loans_own" on loans for all using (auth.uid() = user_id);
 --                     `isBillPaid` stays a plain truthiness check. Deleting a bill runs
 --                     `forgetBillTraces(id)`, which drops its flags AND its `recon_bank`
 --                     tags (folded `b:<id>` plus every `b:<id>:<YYYY-MM>` override) as
---                     DELTAS — the same orphan/clobber pair `deleteLoan` was fixed for
+--                     DELTAS — an orphan/clobber pair first fixed
 --                     in v499. `test/budget.test.mjs` + `test/reconcile.test.mjs` pin
 --                     all of it.
 alter table profiles add column if not exists pay_schedule jsonb;
@@ -1395,10 +1379,7 @@ minute until the cache refreshes.
   writes nothing until Save. Payment, customer expenses and mileage are hidden on it
   (`.no-est`): those write real ledger rows. No migration.
 - **Billing safeguards (v521):** a number already on another invoice asks first
-  (`invoiceNumberClash`, against what this device has loaded). A line made from a punch
-  carries `time_id`, and `timeBilledOn()` derives "Billed on #…" from the invoices; nothing
-  separate is stored, so deleting the invoice frees the hours. Hours billed before v521 have
-  no `time_id` and still show as unbilled.
+  (`invoiceNumberClash`, against what this device has loaded).
 - **Pay online (v521):** `pay_methods` type `online` holds a link the owner made at Stripe,
   Square or PayPal. https only (`cleanPayUrl`). Unpaid invoices print a button; `htmlToPDF`
   lays real link areas over the picture, since html2canvas flattens anchors. The app never
@@ -1427,8 +1408,7 @@ minute until the cache refreshes.
   blank when it equals `inv.date`, so it keeps following. A customer-expense row's
   date is a REAL ledger date (`syncInvoiceExpenses` writes `item.date || inv.date`
   onto the expense row); a line item's date is display-only — revenue is recognised
-  per invoice (`invoiceRevenue`), never per line. `invoiceFromTime` fills each
-  line's date from `timeDay(t)` instead of appending the day to the description.
+  per invoice (`invoiceRevenue`), never per line.
   **The closing thank-you prints ONCE (v507):** the invoice footer always ends with
   "THANK YOU FOR YOUR BUSINESS!", and Settings → Invoice Defaults suggested that same
   sentence as the default notes (prefilled onto every new invoice) — so the courtesy
@@ -1635,13 +1615,12 @@ minute until the cache refreshes.
   are deleted with it. An iPhone installed before v505 keeps the old icon until it's
   removed and re-added; iOS locks the icon in at add-to-Home-Screen time. Don't
   point `apple-touch-icon` at the user's logo again.
-- **Reports:** Profit & Loss, Expense Summary, Budget and Loan, same invoice-style
+- **Reports:** Profit & Loss, Expense Summary and Budget, same invoice-style
   PDF + print pipeline. **A scoped report needs a picker (v503).** The Budget report
   hard-coded `new Date()`, so the current month was the only month that could ever
   be printed — the wrong single choice for a forward planner twice over: printing
   NEXT month's bills is the point of the tab, and in the first days of a month you
-  still want the one just closed. It now has a month `<select>` (mirroring the Loan
-  report's), defaulting to whatever month `budgetCursor` is showing so opening the
+  still want the one just closed. It now has a month `<select>` defaulting to whatever month `budgetCursor` is showing so opening the
   report straight after browsing prints what the user was just looking at, and
   pinning to an explicit pick after that. `budgetReportMonths(sel)` offers ±6 months
   around today and always folds `sel` in — a Budget page browsed outside that window
@@ -1654,8 +1633,8 @@ minute until the cache refreshes.
 
 - **Clarity rules (v519).** The owner called the app "muddy": right behaviour, hard to
   read. Nothing was removed; these are what fixed it, so keep them:
-  1. **One name per place.** Tab = page title = Sections row (Home, Statements, Time
-     Clock, Loans). `test/modules.test.mjs` pins it. The account a record clears
+  1. **One name per place.** Tab = page title = Sections row (Home, Statements,
+     Mileage). `test/modules.test.mjs` pins it. The account a record clears
      through is called **Bank account** in every form and menu. Code, comments and the
      notes above still say "Paid from" for the `recon_bank` tag; the screen doesn't,
      because it was wrong for a deposit.
@@ -1689,7 +1668,7 @@ minute until the cache refreshes.
   5. **`openSheet(title, items)` is the one "pick something" sheet**: More, a page's menu, a
      bank's menu. More used to swap the bar's tabs in place, so the tab you were reaching
      for moved.
-  6. **A bank's Rename / Reconnect / Disconnect sit in its ⋮ menu** (`openBankMenu`).
+  6. **A bank's Rename / Reconnect / Add another / Disconnect sit in its ⋮ menu** (`openBankMenu`).
      Disconnect was a thumb-width from Reconnect.
   7. **Settings is a list that opens one section** below 1000px (`.sec-open`), two panes above.
   8. **Home starts with Upcoming and Cash flow open**; a saved fold choice still wins.
@@ -1747,7 +1726,8 @@ behaviors are easy to break without noticing. What exists and must keep working:
   moment a modal closes out of order) we keep **at most ONE sentinel entry**
   (`history.state.bkGuard`) parked whenever something is open, and read live DOM
   state to decide what back means: topmost open modal → close it; a
-  an open Settings section on a narrow screen → back to the list; else walk `_pageHistory` back a page;
+  an open Settings section on a narrow screen → back to the list; an open Statements month
+    on a narrow screen → back to the months; else walk `_pageHistory` back a page;
   else Dashboard; else don't intervene (leaving the app is correct). `navSync()`
   is coalesced onto a `setTimeout(0)` and is called from `openModal`,
   `closeModal`, `showPage`, `setNavMore`, and once after `boot()` (a reload
@@ -1885,7 +1865,7 @@ behaviors are easy to break without noticing. What exists and must keep working:
   control (a button inside a `role=button` hides the inner one from assistive tech);
   it used to skip headings too, which disqualified exactly one shape — the fold
   header (`<div class="card-header" onclick="toggle…"><h3>…</h3>`) — i.e. the
-  collapse toggle of every widget on Home plus the loan schedule. Headings are fine
+  collapse toggle of every widget on Home. Headings are fine
   now (the `<h3>` becomes the control's accessible name). Two Home headers DO hold
   real controls (Upcoming's "Event" button, the category card's Month/Year segment):
   there `markFoldState()` wires the **chevron** as the control instead, with
@@ -1908,18 +1888,16 @@ behaviors are easy to break without noticing. What exists and must keep working:
   correct in both hemispheres, which is why the calendar's own cell keys use it too.
   A full timestamp (`clock_in`, audit stamps) is a different thing and still uses
   `toISOString()` — the rule is about truncating an instant to a *day*. **But
-  truncating a STORED timestamp is the same bug (v501):** the Time Log's From/To
+  truncating a STORED timestamp is the same bug (v501):** the old Time Log's From/To
   filter did `t.clock_in.slice(0,10)`, which is that instant's UTC day, while the row
   beside it printed the LOCAL day (`fmtDayShort`). An evening punch in Montana was
   filed under tomorrow, so filtering Aug 4 → Aug 4 hid an entry the app had just drawn
   as Aug 4, and the header's hours + dollar total — and any "create invoice" selection
-  made from that view — silently left it out. `timeDay(t)` = `ymd(new Date(t.clock_in))`
-  is the single reader now; use it (or `ymd`) for any instant → day.
+  made from that view — silently left it out. Use `ymd(new Date(x))` for any instant → day.
   `test/dates.test.mjs` pins the behavior under several timezones AND statically
   rejects both shapes — a new `new Date()…toISOString().slice(0,10)` and a
   `clock_in`/`created_at`/`reminded_at` sliced to a day — because either is one
-  plausible-looking line away and reads fine in review. `test/time.test.mjs` covers
-  the punch clock's own math (elapsed hours across DST, per-entry vs profile rate).
+  plausible-looking line away and reads fine in review.
 - **`window.prompt()` is banned — use `askText()`.** It was the entry point for real
   records (a customer name that becomes an invoice) while being unstyled, unreadable on
   a phone, showing the app-lock passcode in clear text, and blocked outright by some
@@ -1993,8 +1971,7 @@ behaviors are easy to break without noticing. What exists and must keep working:
 - **A reconcile run can outlive the panel it draws into (v490).** `plaidCheckYear`
   and `plaidPull` are the slowest things in the app, so they're the ones a user
   actually navigates away from — and `#rec-result` is gone once they do. Every
-  `out.innerHTML` in that flow (`plaidPull`'s catch, `plaidCheckYear`'s summary,
-  `renderReconcile`) now checks `out` first. Two rules when you add another: an
+  `out.innerHTML` in that flow (`showMonth`, `renderReconcile`) checks `out` first. Two rules when you add another: an
   unguarded write inside a `try` throws INTO the catch and gets reported as a bank
   error — `plaidCheckYear` told the owner "couldn't pull from the bank" for a
   12-month check that had already finished and stamped every mark. And the render
