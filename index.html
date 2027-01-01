@@ -1457,10 +1457,21 @@ tr.bulk-sel{background:var(--accent-bg)}
 .inv-sum-total{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:700}
 .inv-sum-total span:last-child{font-size:22px}
 #inv-status-seg{margin-bottom:0}
-#inv-status-seg button{min-height:40px}
-#inv-status-seg button.active{background:var(--surface2);box-shadow:0 0 0 1px var(--border2)}
-[data-theme=light] #inv-status-seg button.active,[data-theme=sepia] #inv-status-seg button.active{background:var(--surface)}
-#inv-status-seg button.active[data-st=paid]{color:var(--green)}
+.ck{display:flex;align-items:center;gap:.65rem;min-height:44px;cursor:pointer;font-size:14px;font-weight:500;color:var(--text);margin:0}
+.ck input{width:18px;height:18px;flex-shrink:0;margin:0}
+.ck small{font-size:12px;font-weight:400;color:var(--text3)}
+.calc-line{font-size:13px;color:var(--text2);margin:-.4rem 0 .9rem}
+.calc-line:empty{display:none}
+/* An optional date or time. iPhone's picker has no dependable way back to blank. `required`
+   is only there so CSS can tell an empty box from a filled one. */
+.dt{display:flex;gap:.2rem;align-items:center;min-width:0}
+.dt input{flex:1;min-width:0;box-shadow:none}
+.dt-x{flex:0 0 34px;height:42px;background:none;border:0;padding:0;color:var(--text3);font-size:18px;cursor:pointer}
+.dt input:invalid+.dt-x{display:none}
+.form-seg button{min-height:40px}
+.form-seg button.active{background:var(--surface2);box-shadow:0 0 0 1px var(--border2)}
+[data-theme=light] .form-seg button.active,[data-theme=sepia] .form-seg button.active{background:var(--surface)}
+.form-seg button.active[data-st=paid]{color:var(--green)}
 #inv-pay-fields{margin-top:1rem}
 #inv-pay-fields .form-row{row-gap:0}
 #invfold-details .form-row .form-group{margin-bottom:0}
@@ -2173,7 +2184,7 @@ td .btn.btn-sm i{font-size:17px}
           <div class="form-group"><label id="inv-number-lbl">Invoice #</label><input id="inv-number" type="text" oninput="updateInvFolds()"></div>
           <div class="form-row tight">
             <div class="form-group"><label id="inv-date-lbl">Invoice date</label><input id="inv-date" type="date" onchange="updateInvFolds()"></div>
-            <div class="form-group"><label id="inv-due-lbl">Due date</label><input id="inv-due" type="date" onchange="updateInvFolds()"></div>
+            <div class="form-group"><label id="inv-due-lbl">Due date</label><span class="dt"><input id="inv-due" type="date" required aria-required="false" onchange="updateInvFolds()"><button type="button" class="dt-x" aria-label="Clear" onclick="clearDate(this)"><i class="ti ti-x"></i></button></span></div>
           </div>
         </div>
       </div>
@@ -2187,7 +2198,7 @@ td .btn.btn-sm i{font-size:17px}
         <button type="button" class="btn btn-sm" onclick="addInvLine()"><i class="ti ti-plus"></i> Add item</button>
         <button type="button" class="btn btn-sm no-est" data-module="expenses" onclick="addInvExpense()"><i class="ti ti-plus"></i> Customer expense</button>
       </div>
-      <button type="button" class="il-link" id="inv-dates-btn" onclick="showInvLineDates()">Give each item its own date</button>
+      <button type="button" class="il-link" id="inv-dates-btn" onclick="toggleInvLineDates()">Give each item its own date</button>
 
       <div class="inv-sum">
         <div id="inv-tax-row" style="display:none"><span>Subtotal <b id="inv-subtotal">$0.00</b></span><span>Tax (<span id="inv-tax-pct">0</span>%) <b id="inv-tax-amt">$0.00</b></span></div>
@@ -2195,7 +2206,7 @@ td .btn.btn-sm i{font-size:17px}
       </div>
 
       <div class="no-est">
-        <div class="seg seg-full" id="inv-status-seg" role="group" aria-label="Status">
+        <div class="seg seg-full form-seg" id="inv-status-seg" role="group" aria-label="Status">
           <button type="button" data-st="draft" onclick="setInvStatus('draft')">Draft</button>
           <button type="button" data-st="sent" onclick="setInvStatus('sent')">Sent</button>
           <button type="button" data-st="paid" onclick="setInvStatus('paid')">Paid</button>
@@ -2207,7 +2218,7 @@ td .btn.btn-sm i{font-size:17px}
         <div id="inv-pay-fields" style="display:none">
           <div class="form-row tight">
             <div class="form-group"><label>Amount paid</label><input id="inv-amount-paid" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="_invPayAuto=false;updateInvFolds()"></div>
-            <div class="form-group"><label>Date paid</label><input id="inv-paid-date" type="date"></div>
+            <div class="form-group"><label>Date paid</label><span class="dt"><input id="inv-paid-date" type="date" required aria-required="false"><button type="button" class="dt-x" aria-label="Clear" onclick="clearDate(this)"><i class="ti ti-x"></i></button></span></div>
             <div class="form-group"><label>Method</label><select id="inv-pay-method"><option value="">—</option><option>Check</option><option>Card</option><option>Bank Transfer</option><option>Zelle</option><option>Venmo</option><option>Cash</option><option>Other</option></select></div>
             <div class="form-group" id="inv-recon-bank-group" style="display:none"><label>Bank account</label><select id="inv-recon-bank"></select></div>
           </div>
@@ -2265,78 +2276,63 @@ td .btn.btn-sm i{font-size:17px}
   <div class="modal">
     <div class="modal-header"><h2 id="recur-edit-title">New recurring</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-recur-edit')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
+      <!-- v536: what it is, then when, then one fold for the rest. -->
       <input type="hidden" id="recur-id">
       <input type="hidden" id="recur-kind">
-      <div class="form-group"><label>Label</label><input id="recur-label" type="text" placeholder="e.g. Monthly maintenance — Acme"></div>
-      <div class="form-row">
-        <div class="form-group"><label>Frequency</label><select id="recur-freq"><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div>
-        <div class="form-group"><label>Next date</label><input id="recur-next" type="date"></div>
-      </div>
       <div id="recur-inv-fields">
         <div class="form-group"><label>Customer</label><select id="recur-inv-customer"><option value="">Select customer...</option></select></div>
-        <div class="form-row">
-          <div class="form-group"><label>Description</label><input id="recur-inv-desc" type="text" placeholder="Monthly maintenance"></div>
-          <div class="form-group"><label>Amount</label><input id="recur-inv-amount" type="number" min="0" step="0.01" placeholder="0.00"></div>
-        </div>
-        <div class="form-group"><label>Due in (days)</label><input id="recur-inv-due" type="number" min="0" step="1" value="30"></div>
-        <div class="form-group"><label>Notes</label><textarea id="recur-inv-notes" rows="2"></textarea></div>
-        <div style="font-size:11px;color:var(--text3)">Generates a <b>draft</b> invoice each period for you to review and send.</div>
+        <div class="form-group"><label>Service or item</label><input id="recur-inv-desc" type="text" placeholder="e.g. Monthly maintenance"></div>
+        <div class="form-group"><label>Amount</label><input id="recur-inv-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
       </div>
       <div id="recur-exp-fields">
-        <div class="form-row">
-          <div class="form-group"><label>Vendor</label><input id="recur-exp-vendor" type="text" placeholder="Adobe, Microsoft..."></div>
-          <div class="form-group"><label>Amount</label><input id="recur-exp-amount" type="number" min="0" step="0.01" placeholder="0.00"></div>
-        </div>
-        <div class="form-row">
+        <div class="form-group"><label>Vendor</label><input id="recur-exp-vendor" type="text" placeholder="Who you pay"></div>
+        <div class="form-row tight">
+          <div class="form-group"><label>Amount</label><input id="recur-exp-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
           <div class="form-group"><label>Category</label><select id="recur-exp-category"></select></div>
-          <div class="form-group"><label>Method</label><input id="recur-exp-method" type="text" placeholder="Card..."></div>
         </div>
-        <div class="form-group"><label>Description</label><input id="recur-exp-desc" type="text"></div>
-        <div style="font-size:11px;color:var(--text3)">Posts an expense automatically each period.</div>
       </div>
-      <!-- A trip made on a schedule (weekly bank run, monthly parts pickup) logs
-           itself in the mileage log each period. Client is the SAME optional
-           convenience it is on the Log Trip form, and follows Invoices & Customers
-           the same way — a recurring bank run needs no customer at all. The
-           container's own display is JS-managed by openRecurEdit, so it carries no
-           data-module of its own (see CLAUDE.md → Sections). -->
+      <!-- Display is managed by openRecurEdit, so no data-module here. -->
       <div id="recur-trip-fields">
-        <div class="form-row">
-          <div class="form-group"><label>Miles (per round trip)</label><input id="recur-trip-miles" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 24.5" oninput="calcRecurTripMiles()"></div>
-          <div class="form-group"><label>Round trips</label><input id="recur-trip-count" type="number" min="1" step="1" value="1" oninput="calcRecurTripMiles()"></div>
+        <div class="form-row tight">
+          <div class="form-group"><label>Miles there and back</label><input id="recur-trip-miles" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" oninput="calcRecurTripMiles()"></div>
+          <div class="form-group"><label>Number of trips</label><input id="recur-trip-count" type="number" min="1" step="1" value="1" inputmode="numeric" oninput="calcRecurTripMiles()"></div>
         </div>
-        <!-- The total is a computed LINE, never a readonly <input> (v515). It used to
-             be a boxed field styled exactly like the two editable ones above it —
-             and on a phone a .form-row stacks, so the form read as three identical
-             number boxes with the biggest, boldest one, the one labelled with the
-             word closest to "mileage", locked. Tapping it focuses nothing and iOS
-             shows no keyboard, which is indistinguishable from the app being broken.
-             (Reported from the field: "Need to be able to input mileage. It's not
-             allowing me to.") One typeable miles box, and nothing else that looks
-             typeable. Don't put a readonly input back on a form. -->
-        <div id="recur-trip-total" style="font-size:12.5px;color:var(--text2);margin:-.5rem 0 1.15rem"></div>
-        <div style="font-size:11px;color:var(--text3);margin:-.75rem 0 1rem">Repeats into your mileage log on its own, starting on the <b>Next date</b> above.</div>
-        <div class="form-group"><label>Purpose</label><input id="recur-trip-purpose" type="text" placeholder="Defaults to the label above"></div>
-        <!-- Same fold, same header, same rules as the Log Trip form: the one optional
-             attachment lives here instead of above the miles you always type. It is
-             the whole fold that follows Invoices — with that section off there is
-             nothing left inside, so the header goes too rather than sitting over an
-             empty body. -->
-        <div class="form-fold" id="tripfold-recur-links" data-module="invoicing">
+        <!-- A computed LINE, never a readonly input: a boxed total looks typeable (v515). -->
+        <div id="recur-trip-total" class="calc-line"></div>
+        <div class="form-group"><label>Purpose</label><input id="recur-trip-purpose" type="text" placeholder="e.g. Bank run"></div>
+        <div class="form-fold flat" id="tripfold-recur-links" data-module="invoicing">
           <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('tripfold-recur-links')">
             <i class="ti ti-chevron-right form-fold-chev"></i>
             <span>Optional links</span>
             <span class="form-fold-sum" id="tripfold-sum-recur-links"></span>
           </button>
           <div class="form-fold-body">
-            <div style="font-size:11px;color:var(--text3);margin-bottom:.6rem">Attach this schedule to a client. Leave it empty for ordinary driving — a weekly bank run needs no customer at all.</div>
-            <div class="form-group"><label>Client</label><select id="recur-trip-client" onchange="onRecurTripClientChange()"><option value="">— none —</option></select></div>
+            <div class="form-group"><label>Customer</label><select id="recur-trip-client" onchange="onRecurTripClientChange()"><option value="">— none —</option></select></div>
             <div id="recur-trip-hint" style="font-size:11px;color:var(--text3);margin-top:-.5rem"></div>
           </div>
         </div>
       </div>
-      <label style="display:flex;align-items:center;gap:.5rem;margin-top:.6rem;font-size:13px"><input type="checkbox" id="recur-active" checked style="width:auto"> Active</label>
-      <label style="display:flex;align-items:center;gap:.5rem;margin-top:.5rem;font-size:13px"><input type="checkbox" id="recur-notify" checked style="width:auto"> Push reminder on the due date</label>
+      <div class="form-row tight">
+        <div class="form-group"><label>Repeats</label><select id="recur-freq"><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div>
+        <div class="form-group"><label>Next date</label><input id="recur-next" type="date"></div>
+      </div>
+      <div id="recur-does" class="il-hint" style="margin:-.4rem 0 .6rem"></div>
+      <label class="ck"><input type="checkbox" id="recur-notify" checked><span>Remind me that day</span></label>
+      <label class="ck" id="recur-active-row"><input type="checkbox" id="recur-active" checked><span>Active <small>(untick to pause it)</small></span></label>
+      <div class="form-fold flat" id="recurfold-more">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('recurfold-more')"><i class="ti ti-chevron-right form-fold-chev"></i><span>More</span><span class="form-fold-sum" id="recurfold-more-sum"></span></button>
+        <div class="form-fold-body">
+          <div id="recur-inv-more">
+            <div class="form-group"><label>Days until due</label><input id="recur-inv-due" type="number" min="0" step="1" inputmode="numeric" value="30"></div>
+            <div class="form-group"><label>Notes</label><textarea id="recur-inv-notes" rows="2"></textarea></div>
+          </div>
+          <div id="recur-exp-more">
+            <div class="form-group"><label>Payment method</label><select id="recur-exp-method"></select></div>
+            <div class="form-group"><label>Description</label><input id="recur-exp-desc" type="text"></div>
+          </div>
+          <div class="form-group"><label>Name in your list</label><input id="recur-label" type="text"><div class="il-hint" id="recur-label-hint" style="margin-top:.35rem"></div></div>
+        </div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('modal-recur-edit')">Cancel</button>
@@ -2351,25 +2347,26 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-header"><h2 id="cust-title">New customer</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-customer')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="cust-id">
-      <div class="form-row">
-        <div class="form-group"><label>Company or name</label><input id="cust-name" type="text" placeholder="Acme Corp"></div>
-        <div class="form-group"><label>Contact name</label><input id="cust-contact" type="text"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>Email</label><input id="cust-email" type="email"></div>
-        <div class="form-group"><label>Phone</label><input id="cust-phone" type="tel"></div>
-      </div>
+      <div class="form-group"><label>Name or company</label><input id="cust-name" type="text"></div>
+      <div class="form-group"><label>Phone</label><input id="cust-phone" type="tel"></div>
+      <div class="form-group"><label>Email</label><input id="cust-email" type="email"></div>
       <div class="form-group"><label>Address</label><textarea id="cust-address" rows="2"></textarea></div>
       <!-- Per-customer mileage is only meaningful with the Mileage section on. -->
-      <div class="form-group" data-module="mileage"><label>One-way miles (from your base)</label>
+      <div class="form-group" data-module="mileage"><label>Miles, one way</label>
         <div style="display:flex;gap:.5rem;align-items:center">
-          <input id="cust-miles" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 12.25" style="flex:1">
-          <button class="btn btn-sm" type="button" onclick="openInMaps()" title="Open this address in Google Maps"><i class="ti ti-map"></i> Maps</button>
+          <input id="cust-miles" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" style="flex:1">
+          <button class="btn btn-sm" type="button" onclick="openInMaps()" title="Open this address in Maps"><i class="ti ti-map"></i> Maps</button>
         </div>
-        <div style="font-size:11px;color:var(--text3);margin-top:.35rem">Tap <b>Maps</b> to read the one-way distance to this customer, then type it here. Each trip on an invoice counts the round trip (one-way × 2).</div></div>
+        <div class="il-hint" style="margin-top:.35rem">Maps shows the distance. Type it here and trips count it both ways.</div></div>
+      <div class="form-fold flat" id="custfold-contact">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('custfold-contact')"><i class="ti ti-chevron-right form-fold-chev"></i><span>Contact person</span><span class="form-fold-sum" id="custfold-contact-sum"></span></button>
+        <div class="form-fold-body">
+          <input id="cust-contact" type="text" aria-label="Contact person">
+        </div>
+      </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-danger" id="cust-delete-btn" style="display:none;margin-right:auto" onclick="deleteCustomer(document.getElementById('cust-id').value)"><i class="ti ti-trash"></i> Delete</button>
+      <button aria-label="Delete customer" title="Delete customer" class="btn btn-danger btn-ico" id="cust-delete-btn" style="display:none" onclick="deleteCustomer(document.getElementById('cust-id').value)"><i class="ti ti-trash"></i></button>
       <button class="btn" onclick="closeModal('modal-customer')">Cancel</button>
       <button class="btn btn-primary" onclick="withBusy(this,saveCustomer)"><i class="ti ti-check"></i> Save</button>
     </div>
@@ -2382,45 +2379,26 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-header"><h2 id="trip-title">Log trip</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-trip')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="trip-id">
-      <!-- The top of the form is the whole mileage log: when, how far, what for.
-           Date + miles + purpose is a complete entry and the only thing the IRS asks
-           for — so the three OPTIONAL attachments (client, expense, invoice #) are
-           grouped into one fold below instead of sitting between the fields you
-           always fill in. Same shape as the recurring-trip form. -->
-      <div class="form-group"><label>Date</label><input id="trip-date" type="date"></div>
-      <div class="form-row">
-        <div class="form-group"><label>Miles (per round trip)</label><input id="trip-miles" type="number" min="0" step="0.01" inputmode="decimal" oninput="calcTripMiles()"></div>
-        <div class="form-group"><label>Round trips</label><input id="trip-count" type="number" min="1" step="1" value="1" oninput="calcTripMiles()"></div>
+      <!-- Date + miles + purpose is a complete entry. Everything optional is in the fold. -->
+      <div class="form-row tight">
+        <div class="form-group"><label>Miles there and back</label><input id="trip-miles" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" oninput="calcTripMiles()"></div>
+        <div class="form-group"><label>Number of trips</label><input id="trip-count" type="number" min="1" step="1" value="1" inputmode="numeric" oninput="calcTripMiles()"></div>
       </div>
-      <!-- The running total is a computed LINE, never a readonly <input> (v515 fixed
-           the same trap on the recurring form; the owner asked for these two to match).
-           A .form-row stacks on a phone, so a boxed "Total miles" styled like the two
-           editable boxes above it reads as a third one — the biggest, boldest, and the
-           one labelled with the word closest to "mileage" — that silently refuses
-           focus and shows no keyboard. One typeable miles box, and nothing else on the
-           form that looks typeable. -->
-      <div id="trip-total" style="font-size:12.5px;color:var(--text2);margin:-.5rem 0 1.15rem"></div>
+      <!-- A computed LINE, never a readonly input: a boxed total looks typeable (v515). -->
+      <div id="trip-total" class="calc-line"></div>
+      <div class="form-group"><label>Date</label><input id="trip-date" type="date"></div>
       <div class="form-group"><label>Purpose</label><input id="trip-purpose" type="text" placeholder="e.g. On-site repair, bank run"></div>
-      <!-- Linking is OPTIONAL and each field follows its own module: a trip is a
-           standalone record that can ALSO be attached to a customer, an expense or an
-           invoice when that helps. Each carries data-module so a switched-off section
-           never shows a field you can't use — and data-module-all drops the whole
-           fold only when both sections are off. Collapsed ≠ hidden: the header
-           summarises what is attached (updateTripFold), and a trip that already has a
-           link opens the fold itself (openTripModal). Nothing is unmounted, so
-           saveTrip() reads exactly what it always did. -->
-      <div class="form-fold" id="tripfold-links" data-module-all="invoicing expenses">
+      <div class="form-fold flat" id="tripfold-links" data-module-all="invoicing expenses">
         <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('tripfold-links')">
           <i class="ti ti-chevron-right form-fold-chev"></i>
           <span>Optional links</span>
           <span class="form-fold-sum" id="tripfold-sum-links"></span>
         </button>
         <div class="form-fold-body">
-          <div style="font-size:11px;color:var(--text3);margin-bottom:.6rem">Attach this trip to a client, an expense or an invoice. Leave them empty for ordinary driving — a bank run needs none of them.</div>
-          <div class="form-group" data-module="invoicing"><label>Client</label><select id="trip-client" onchange="onTripClientChange()"><option value="">— none —</option></select></div>
+          <div class="form-group" data-module="invoicing"><label>Customer</label><select id="trip-client" onchange="onTripClientChange()"><option value="">— none —</option></select></div>
           <div id="trip-maps-link" style="font-size:12px;margin:-.35rem 0 .75rem"></div>
           <div class="form-group" data-module="expenses"><label>Linked expense</label><select id="trip-expense" onchange="updateTripFold()"><option value="">— none —</option></select></div>
-          <div class="form-group" data-module="invoicing"><label>Invoice #</label><input id="trip-invoice" type="text" placeholder="optional" oninput="updateTripFold()"></div>
+          <div class="form-group" data-module="invoicing"><label>Invoice #</label><input id="trip-invoice" type="text" oninput="updateTripFold()"></div>
         </div>
       </div>
     </div>
@@ -2442,12 +2420,12 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-header"><h2 id="sc-title">Edit gift card credit</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-store-credit')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="sc-id">
-      <div class="form-row">
+      <div class="form-row tight">
         <div class="form-group"><label>Date</label><input id="sc-date" type="date"></div>
         <div class="form-group"><label>Amount</label><input id="sc-amount" type="number" min="0" step="0.01" inputmode="decimal"></div>
       </div>
       <div class="form-group"><label>Merchant</label><input id="sc-merchant" type="text" placeholder="Amazon, Home Depot, …"></div>
-      <div class="form-group"><label>Note</label><input id="sc-note" type="text" placeholder="optional"></div>
+      <div class="form-group"><label>Note</label><input id="sc-note" type="text"></div>
       <div id="sc-uses"></div>
     </div>
     <div class="modal-footer">
@@ -2474,24 +2452,22 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-header"><h2 id="owner-tx-title">Log owner activity</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-owner-tx')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="owner-tx-id">
-      <div class="form-row">
-        <div class="form-group"><label>Date</label><input id="owner-tx-date" type="date"></div>
-        <div class="form-group"><label>Kind</label>
-          <select id="owner-tx-kind">
-            <option value="contribution">Owner Contribution (money in)</option>
-            <option value="draw">Owner Draw (money out)</option>
-          </select>
-        </div>
+      <div class="seg seg-full form-seg" id="owner-kind-seg" role="group" aria-label="Kind" style="margin-bottom:1rem">
+        <button type="button" data-v="contribution" onclick="setOwnerKind('contribution')">I put money in</button>
+        <button type="button" data-v="draw" onclick="setOwnerKind('draw')">I took money out</button>
       </div>
-      <div class="form-row">
+      <select id="owner-tx-kind" style="display:none" aria-hidden="true" tabindex="-1"><option value="contribution">In</option><option value="draw">Out</option></select>
+      <div class="form-row tight">
         <div class="form-group"><label>Amount</label><input id="owner-tx-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
-        <div class="form-group"><label>Account</label><select id="owner-tx-account"></select></div>
+        <div class="form-group"><label>Date</label><input id="owner-tx-date" type="date"></div>
       </div>
-      <div class="form-group"><label>Note</label><input id="owner-tx-note" type="text" placeholder="e.g. covered parts purchase from personal"></div>
-      <div style="font-size:11px;color:var(--text3);margin-top:.35rem">Owner activity is equity, not income or expense — it won't show up in revenue or expense totals, but it will reconcile against the bank.</div>
+      <!-- Old chart of accounts: only shown to someone who still has one. -->
+      <div class="form-group" id="owner-tx-account-group"><label>Account</label><select id="owner-tx-account"></select></div>
+      <div class="form-group"><label>Note</label><input id="owner-tx-note" type="text"></div>
+      <div class="il-hint">This doesn't count as income or an expense.</div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-danger" id="owner-tx-delete-btn" onclick="deleteOwnerTxFromModal()" style="margin-right:auto"><i class="ti ti-trash"></i> Delete</button>
+      <button aria-label="Delete entry" title="Delete entry" class="btn btn-danger btn-ico" id="owner-tx-delete-btn" onclick="deleteOwnerTxFromModal()"><i class="ti ti-trash"></i></button>
       <button class="btn" onclick="closeModal('modal-owner-tx')">Cancel</button>
       <button class="btn btn-primary" onclick="withBusy(this,saveOwnerTx)"><i class="ti ti-check"></i> Save</button>
     </div>
@@ -2539,12 +2515,12 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-body">
       <input type="hidden" id="job-id">
       <div class="form-group"><label>Title</label><input id="job-title-input" type="text" placeholder="e.g. On-site repair at Acme"></div>
-      <div class="form-row">
+      <div class="form-row tight">
         <div class="form-group"><label>Date</label><input id="job-date" type="date"></div>
-        <div class="form-group"><label>Time <span style="color:var(--text3);font-weight:400;font-size:11px">(optional)</span></label><input id="job-time" type="time"></div>
+        <div class="form-group"><label>Time</label><span class="dt"><input id="job-time" type="time" required aria-required="false"><button type="button" class="dt-x" aria-label="Clear" onclick="clearDate(this)"><i class="ti ti-x"></i></button></span></div>
       </div>
-      <div class="form-group" id="job-customer-group"><label>Customer <span style="color:var(--text3);font-weight:400;font-size:11px">(optional)</span></label><select id="job-customer"><option value="">— None —</option></select></div>
-      <div class="form-group"><label>Reminder <span style="color:var(--text3);font-weight:400;font-size:11px">(push notification before the event)</span></label>
+      <!-- A reminder counts back from the time, so it waits for one (paintFormFolds). -->
+      <div class="form-group" id="job-remind-group"><label>Reminder</label>
         <select id="job-remind">
           <option value="">No reminder</option>
           <option value="0">At time of event</option>
@@ -2556,18 +2532,18 @@ td .btn.btn-sm i{font-size:17px}
           <option value="1440">1 day before</option>
         </select>
       </div>
-      <div class="form-group"><label>Notes</label><textarea id="job-notes" rows="3"></textarea></div>
-      <label style="display:flex;align-items:center;gap:.6rem;cursor:pointer;padding:.4rem 0;font-weight:500">
-        <input type="checkbox" id="job-repeat" style="width:18px;height:18px;flex-shrink:0">
-        <span>Repeats monthly <span style="color:var(--text3);font-weight:400;font-size:12px">(creates 11 more on the same day next 11 months)</span></span>
-      </label>
-      <label style="display:flex;align-items:center;gap:.6rem;cursor:pointer;padding:.4rem 0;font-weight:500">
-        <input type="checkbox" id="job-done" style="width:18px;height:18px;flex-shrink:0">
-        <span>Done <span style="color:var(--text3);font-weight:400;font-size:12px">(hides it from Upcoming)</span></span>
-      </label>
+      <div class="form-group" id="job-customer-group"><label>Customer</label><select id="job-customer"><option value="">— None —</option></select></div>
+      <label class="ck"><input type="checkbox" id="job-repeat"><span>Repeats every month <small>(for a year)</small></span></label>
+      <label class="ck" id="job-done-row"><input type="checkbox" id="job-done"><span>Done</span></label>
+      <div class="form-fold flat" id="jobfold-notes">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('jobfold-notes')"><i class="ti ti-chevron-right form-fold-chev"></i><span>Notes</span><span class="form-fold-sum" id="jobfold-notes-sum"></span></button>
+        <div class="form-fold-body">
+          <textarea id="job-notes" rows="3" aria-label="Notes"></textarea>
+        </div>
+      </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-danger" id="job-delete-btn" onclick="deleteJobFromModal()" style="margin-right:auto;display:none"><i class="ti ti-trash"></i> Delete</button>
+      <button aria-label="Delete event" title="Delete event" class="btn btn-danger btn-ico" id="job-delete-btn" onclick="deleteJobFromModal()" style="display:none"><i class="ti ti-trash"></i></button>
       <button class="btn" onclick="closeModal('modal-job')">Cancel</button>
       <button class="btn btn-primary" onclick="withBusy(this,saveJob)"><i class="ti ti-check"></i> Save</button>
     </div>
@@ -2588,7 +2564,13 @@ td .btn.btn-sm i{font-size:17px}
         </select>
       </div>
       <div id="pay-fields"></div>
-      <div class="form-group" style="margin-top:.6rem"><label for="pay-reimb-label">Reimbursement label <span style="color:var(--text3);font-weight:400;font-size:11px">(optional)</span></label><input id="pay-reimb-label" type="text" placeholder="e.g. Kids"><div class="bud-hint">What to call the part of a bill someone pays back to you. Leave blank for "Reimbursed".</div></div>
+      <div class="form-fold flat" id="payfold-label">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('payfold-label')"><i class="ti ti-chevron-right form-fold-chev"></i><span>Name for money paid back</span><span class="form-fold-sum" id="payfold-label-sum"></span></button>
+        <div class="form-fold-body">
+          <input id="pay-reimb-label" type="text" placeholder="e.g. Kids" aria-label="Name for money paid back">
+          <div class="il-hint" style="margin-top:.35rem">What to call the part of a bill someone pays back to you.</div>
+        </div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('modal-payschedule')">Cancel</button>
@@ -2603,34 +2585,32 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-header"><h2 id="bill-modal-title">Add bill</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-bill')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="bill-id">
-      <div class="form-group"><label for="bill-name">Bill name</label><input id="bill-name" type="text" placeholder="e.g. Electric, Rent, Car payment"></div>
-      <label style="display:flex;align-items:center;gap:.6rem;cursor:pointer;padding:.35rem 0 .6rem;font-weight:500">
-        <input type="checkbox" id="bill-recurring" onchange="toggleBillDueField()" style="width:18px;height:18px;flex-shrink:0">
-        <span>Repeats every month <span style="color:var(--text3);font-weight:400;font-size:12px">(leave off for a one-time bill)</span></span>
-      </label>
-      <!-- Both one-time and repeating bills pick a date on the calendar. A repeating
-           bill stores only the DAY (1–31) of the picked date, read literally from the
-           'YYYY-MM-DD' string on save so it can never be clamped (a bill due the 31st
-           stays the 31st, not February's 28th) — it just falls on the last day in a
-           shorter month. -->
-      <div class="form-group" id="bill-date-wrap">
-        <label for="bill-date">Due date</label>
-        <input id="bill-date" type="date">
-        <div class="bud-hint" id="bill-date-hint"></div>
-      </div>
+      <div class="form-group"><label for="bill-name">Bill name</label><input id="bill-name" type="text" placeholder="e.g. Electric"></div>
       <div class="form-row tight">
         <div class="form-group"><label for="bill-amount">Amount</label><input id="bill-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateBillNet()"></div>
-        <div class="form-group"><label id="bill-reimb-label" for="bill-reimbursed">Reimbursed</label><input id="bill-reimbursed" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateBillNet()"></div>
+        <!-- A repeating bill stores only the DAY, read from the date string on save, so the
+             31st stays the 31st. -->
+        <div class="form-group" id="bill-date-wrap"><label for="bill-date">Due date</label><input id="bill-date" type="date"></div>
       </div>
-      <div class="bud-hint" style="margin-top:-.4rem">The part someone pays back to you, if any.</div>
-      <div id="bill-net" style="font-size:12.5px;color:var(--text3);font-family:inherit;text-align:right;min-height:1em"></div>
-      <div class="form-group" id="bill-recon-bank-group" style="display:none"><label for="bill-recon-bank">Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears)</span></label>
-        <select id="bill-recon-bank"></select>
+      <label class="ck"><input type="checkbox" id="bill-recurring" onchange="toggleBillDueField()"><span>Repeats every month</span></label>
+      <div class="il-hint" id="bill-date-hint"></div>
+      <div class="form-fold flat" id="billfold-reimb">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('billfold-reimb')"><i class="ti ti-chevron-right form-fold-chev"></i><span>Someone pays you back</span><span class="form-fold-sum" id="billfold-reimb-sum"></span></button>
+        <div class="form-fold-body">
+          <div class="form-group"><label id="bill-reimb-label" for="bill-reimbursed">Reimbursed</label><input id="bill-reimbursed" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateBillNet()"></div>
+          <div id="bill-net" class="il-hint"></div>
+        </div>
       </div>
-      <div class="form-group"><label for="bill-notes">Notes <span style="color:var(--text3);font-weight:400;font-size:11px">(optional)</span></label><input id="bill-notes" type="text"></div>
+      <div class="form-fold flat" id="billfold-more">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('billfold-more')"><i class="ti ti-chevron-right form-fold-chev"></i><span>More</span><span class="form-fold-sum" id="billfold-more-sum"></span></button>
+        <div class="form-fold-body">
+          <div class="form-group" id="bill-recon-bank-group" style="display:none"><label for="bill-recon-bank">Bank account</label><select id="bill-recon-bank"></select></div>
+          <div class="form-group"><label for="bill-notes">Notes</label><input id="bill-notes" type="text"></div>
+        </div>
+      </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-danger" id="bill-delete-btn" onclick="withBusy(this,deleteBill)" style="margin-right:auto;display:none"><i class="ti ti-trash"></i> Delete</button>
+      <button aria-label="Delete bill" title="Delete bill" class="btn btn-danger btn-ico" id="bill-delete-btn" onclick="withBusy(this,deleteBill)" style="display:none"><i class="ti ti-trash"></i></button>
       <button class="btn" onclick="closeModal('modal-bill')">Cancel</button>
       <button class="btn btn-primary" onclick="withBusy(this,saveBill)"><i class="ti ti-check"></i> Save</button>
     </div>
@@ -2642,18 +2622,16 @@ td .btn.btn-sm i{font-size:17px}
   <div class="modal">
     <div class="modal-header"><h2 id="exp-title">New expense</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-expense')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
+      <!-- v536: amount, who, what kind, receipt. How it was paid starts on the usual answer,
+           so it's a row that says so. See "Every form" in CLAUDE.md. -->
       <input type="hidden" id="exp-id">
       <div class="form-row tight">
         <div class="form-group"><label>Amount</label><input id="exp-amount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div>
         <div class="form-group"><label>Date</label><input id="exp-date" type="date"></div>
       </div>
       <div class="form-group"><label>Vendor</label><input id="exp-vendor" type="text" placeholder="Who you paid"></div>
-      <div class="form-row">
-        <div class="form-group"><label>Category <span onclick="toggleCatManager()" style="float:right;font-weight:600;font-size:13px;color:var(--accent);cursor:pointer">Edit list</span></label>
+      <div class="form-group"><label>Category <span onclick="toggleCatManager()" style="float:right;font-weight:600;font-size:13px;color:var(--accent);cursor:pointer">Edit list</span></label>
           <select id="exp-category"></select>
-          <!-- Inline category manager: revealed by the Category "Manage" link, sits
-               directly under the Category dropdown (not a second overlay) so you can
-               add/remove a category without leaving a half-typed expense. -->
           <div id="cat-manager-inline" hidden style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.65rem .7rem;margin-top:.5rem;background:var(--bg2)">
             <div style="display:flex;gap:.5rem;margin-bottom:.6rem">
               <input id="new-cat" type="text" placeholder="New category name" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();addCategory()}">
@@ -2661,42 +2639,38 @@ td .btn.btn-sm i{font-size:17px}
             </div>
             <div id="cat-list"></div>
           </div>
-        </div>
-        <div class="form-group"><label>Payment method</label>
-          <select id="exp-method"><option>Credit Card</option><option>Debit Card</option><option>Cash</option><option>Check</option><option>ACH/Wire</option></select>
-        </div>
       </div>
-      <!-- The connected (Plaid) bank is the ONLY account concept on this form. The old
-           chart-of-accounts "Account" select was removed in v472 — its list page was
-           already gone, and having two "account" fields was just confusing. -->
-      <div class="form-group" id="exp-recon-bank-group" style="display:none"><label>Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears)</span></label>
-        <select id="exp-recon-bank"></select>
-      </div>
-      <div class="form-group" id="exp-gift-group" style="display:none"><label>Paid with a gift card?</label>
-        <select id="exp-gift" onchange="onExpGiftChange()"></select>
-        <div id="exp-gift-hint" style="display:none;font-size:13px;color:var(--text3);margin-top:.4rem">Enter only the part the gift card paid. Anything your bank paid is its own expense.</div>
-      </div>
-      <div class="form-group"><label>Description <span style="color:var(--text3);font-weight:400;font-size:12px">(optional)</span></label><textarea id="exp-desc" rows="2"></textarea></div>
-      <div class="form-group"><label>Receipt</label>
-        <label class="btn file-btn" id="exp-receipt-btn"><i class="ti ti-camera"></i> Add a photo<input type="file" id="exp-receipt-file" accept="image/*" aria-label="Receipt photo" onchange="onReceiptPick(event)"></label>
+      <div class="form-group"><label class="btn file-btn" id="exp-receipt-btn"><i class="ti ti-camera"></i> Add a receipt photo<input type="file" id="exp-receipt-file" accept="image/*" aria-label="Receipt photo" onchange="onReceiptPick(event)"></label>
         <div id="exp-receipt-state" style="font-size:13px;color:var(--text3)"></div>
       </div>
-      <!-- Only the minority of expenses a customer pays back need this, so it folds. Same
-           rules as the other folds: nothing is unmounted, the header states what's inside,
-           and it opens itself when the record already holds something. -->
-      <div class="form-fold" id="expfold-reimb">
-        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('expfold-reimb')">
-          <i class="ti ti-chevron-right form-fold-chev"></i>
-          <span>Customer pays this back</span>
-          <span class="form-fold-sum" id="expfold-sum-reimb"></span>
-        </button>
+      <div class="form-fold flat" id="expfold-pay">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('expfold-pay')"><i class="ti ti-chevron-right form-fold-chev"></i><span>How you paid</span><span class="form-fold-sum" id="expfold-pay-sum"></span></button>
+        <div class="form-fold-body">
+          <div class="form-group"><label>Payment method</label>
+            <select id="exp-method"><option>Credit Card</option><option>Debit Card</option><option>Cash</option><option>Check</option><option>ACH/Wire</option></select>
+          </div>
+          <!-- The connected bank is the ONLY account on this form (v472). -->
+          <div class="form-group" id="exp-recon-bank-group" style="display:none"><label>Bank account</label>
+            <select id="exp-recon-bank"></select>
+          </div>
+          <div class="form-group" id="exp-gift-group" style="display:none"><label>Paid with a gift card?</label>
+            <select id="exp-gift" onchange="onExpGiftChange()"></select>
+            <div id="exp-gift-hint" class="il-hint" style="display:none;margin-top:.4rem">Enter only the part the gift card paid. Anything your bank paid is its own expense.</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-fold flat" id="expfold-desc">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('expfold-desc')"><i class="ti ti-chevron-right form-fold-chev"></i><span>Description</span><span class="form-fold-sum" id="expfold-desc-sum"></span></button>
+        <div class="form-fold-body">
+          <textarea id="exp-desc" rows="2" aria-label="Description"></textarea>
+        </div>
+      </div>
+      <div class="form-fold flat" id="expfold-reimb">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleFold('expfold-reimb')"><i class="ti ti-chevron-right form-fold-chev"></i><span>Customer pays this back</span><span class="form-fold-sum" id="expfold-reimb-sum"></span></button>
         <div class="form-fold-body">
           <!-- Billing an expense back to a customer only means anything with Invoices on. -->
-          <div class="form-group" data-module="invoicing"><label>Add to invoice <span style="color:var(--text3);font-weight:400;font-size:12px">(optional)</span></label><select id="exp-invoice" onchange="updateExpFold()"></select></div>
-          <label style="display:flex;align-items:center;gap:.6rem;cursor:pointer;padding:.3rem 0;font-weight:500">
-            <input type="checkbox" id="exp-reimbursed" onchange="updateExpFold()" style="width:18px;height:18px;flex-shrink:0">
-            <span>Reimbursed by customer <span style="color:var(--text3);font-weight:400;font-size:12px">(left out of profit)</span></span>
-          </label>
+          <div class="form-group" data-module="invoicing"><label>Add to invoice</label><select id="exp-invoice"></select></div>
+          <label class="ck"><input type="checkbox" id="exp-reimbursed"><span>Reimbursed by customer <small>(left out of profit)</small></span></label>
         </div>
       </div>
     </div>
@@ -4854,6 +4828,36 @@ async function pickInvCustomer() {
   calcInvMiles(true);
 }
 
+function clearDate(btn) {
+  const el = btn.parentNode.querySelector('input');
+  el.value = '';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+// What each closed row on the other forms says it holds. Repainted on any edit inside a form
+// by the listener below, and by each open function, so no field has to remember to.
+function paintFormFolds() {
+  const val = id => (document.getElementById(id)||{}).value || '';
+  const picked = id => { const el = document.getElementById(id); return el && el.value && el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : ''; };
+  const sum = (id, ...parts) => { const el = document.getElementById(id + '-sum'); if (el) el.textContent = parts.filter(Boolean).join(' · ') || 'None'; };
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  sum('expfold-pay', picked('exp-method'), val('exp-gift') ? 'Gift card' : picked('exp-recon-bank'));
+  sum('expfold-desc', val('exp-desc').trim());
+  updateExpFold();
+  sum('custfold-contact', val('cust-contact').trim());
+  sum('jobfold-notes', val('job-notes').trim());
+  show('job-remind-group', val('job-time') || val('job-remind'));
+  const back = parseFloat(val('bill-reimbursed')) || 0;
+  sum('billfold-reimb', back ? fmt(back) : 'No');
+  sum('billfold-more', picked('bill-recon-bank'), val('bill-notes').trim());
+  sum('payfold-label', val('pay-reimb-label').trim() || 'Reimbursed');
+  const kind = val('recur-kind'), name = val('recur-label').trim();
+  if (kind === 'invoice') { const n = dueDaysOr30(val('recur-inv-due')); sum('recurfold-more', n ? 'Due in ' + n + (n === 1 ? ' day' : ' days') : 'Due that day', val('recur-inv-notes').trim(), name); }
+  else if (kind === 'trip') sum('recurfold-more', name);
+  else sum('recurfold-more', picked('recur-exp-method'), val('recur-exp-desc').trim(), name);
+}
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.modal')) paintFormFolds(); }));
+
 // Invoices, expenses and trips can be added or edited without leaving Home (its shortcuts,
 // Upcoming, the calendar), so Home redraws its totals when one of them changes.
 function refreshHome() { if (currentPage === 'dashboard') { renderDashboard(); refreshNotifBadge(); } }
@@ -5001,7 +5005,11 @@ function editInvoice(id) { openInvoiceModal(cache.invoices.find(i=>i.id===id)); 
 // Each item can carry its own printed date. Most invoices never need it, so the date boxes
 // appear once asked for, or when any row already has one. Blank still means the invoice date.
 let _invLineDates = false;
-function showInvLineDates() { _invLineDates = true; renderInvLines(); renderInvExpenses(); }
+function toggleInvLineDates() {
+  _invLineDates = !_invLineDates;
+  if (!_invLineDates) [...editingInvLines, ...editingInvExpenses].forEach(x => { x.date = ''; });   // gone means gone, not hidden and still printed
+  renderInvLines(); renderInvExpenses();
+}
 // One layout for phone and desktop (the .il-row grid), so turning the phone can't leave it stale.
 function renderInvLines() {
   const one = editingInvLines.length < 2;
@@ -5009,12 +5017,12 @@ function renderInvLines() {
     <div class="il-row${one?' solo':''}${_invLineDates?' dated':''}">
       <input class="il-desc" type="text" value="${escHtml(l.desc||'')}" oninput="editingInvLines[${i}].desc=this.value" placeholder="Service or item" aria-label="Service or item">
       ${one?'':`<button type="button" class="il-x" aria-label="Remove item" onclick="removeInvLine(${i})"><i class="ti ti-x"></i></button>`}
-      ${_invLineDates?`<label class="il-date">Date (blank = invoice date)<input type="date" value="${escHtml(l.date||'')}" onchange="editingInvLines[${i}].date=this.value"></label>`:''}
+      ${_invLineDates?`<label class="il-date">Date (blank = invoice date)<span class="dt"><input type="date" required aria-required="false" value="${escHtml(l.date||'')}" onchange="editingInvLines[${i}].date=this.value"><button type="button" class="dt-x" aria-label="Clear" onclick="clearDate(this)"><i class="ti ti-x"></i></button></span></label>`:''}
       <label class="il-qty">Qty<input type="number" value="${l.qty}" min="0" step="any" inputmode="decimal" oninput="editingInvLines[${i}].qty=+this.value;calcLine(${i})"></label>
       <label class="il-rate">Price<input type="number" value="${l.rate||''}" placeholder="0.00" min="0" step="0.01" inputmode="decimal" oninput="editingInvLines[${i}].rate=+this.value;calcLine(${i})"></label>
       <div class="il-amt">Amount<b id="line-amount-${i}">${fmt(l.amount||0)}</b></div>
     </div>`).join('');
-  document.getElementById('inv-dates-btn').style.display = _invLineDates ? 'none' : '';
+  document.getElementById('inv-dates-btn').textContent = _invLineDates ? 'Remove item dates' : 'Give each item its own date';
   calcInvTotals();
 }
 
@@ -5037,7 +5045,7 @@ function renderInvExpenses() {
       <input class="il-vendor" type="text" value="${escHtml(e.vendor||'')}" oninput="editingInvExpenses[${i}].vendor=this.value" placeholder="Store or item" aria-label="Store or item">
       <input type="number" value="${e.amount||''}" min="0" step="0.01" inputmode="decimal" oninput="editingInvExpenses[${i}].amount=+this.value;calcInvTotals()" placeholder="0.00" aria-label="Cost">
       <button type="button" class="il-x" aria-label="Remove customer expense" onclick="removeInvExpense(${i})"><i class="ti ti-x"></i></button>
-      ${_invLineDates?`<label class="il-date">Date (blank = invoice date)<input type="date" value="${escHtml(e.date||'')}" onchange="editingInvExpenses[${i}].date=this.value"></label>`:''}
+      ${_invLineDates?`<label class="il-date">Date (blank = invoice date)<span class="dt"><input type="date" required aria-required="false" value="${escHtml(e.date||'')}" onchange="editingInvExpenses[${i}].date=this.value"><button type="button" class="dt-x" aria-label="Clear" onclick="clearDate(this)"><i class="ti ti-x"></i></button></span></label>`:''}
     </div>`).join('');
 }
 function addInvExpense() { editingInvExpenses.push({vendor:'',amount:0,category:'Other',date:''}); renderInvExpenses(); calcInvTotals(); focusLastOf('#inv-exp-wrap .il-vendor'); }
@@ -5779,6 +5787,8 @@ function openCustomerModal(c) {
   document.getElementById('cust-address').value = c.address||'';
   document.getElementById('cust-miles').value = c.miles||'';
   document.getElementById('cust-delete-btn').style.display = c.id ? '' : 'none';
+  toggleFold('custfold-contact', !!c.contact);
+  paintFormFolds();
   openModal('modal-customer');
 }
 function editCustomer(id) { openCustomerModal(cache.customers.find(c=>c.id===id)); }
@@ -6205,11 +6215,13 @@ function openTripModal(trip) {
 }
 function editTrip(id) { openTripModal(cache.trips.find(t=>t.id===id)); }
 
+function roundTripMiles(c) { return Math.round((parseFloat(c.miles)||0) * 200) / 100; }
 function onTripClientChange() {
   const cid = document.getElementById('trip-client').value;
   const c = cache.customers.find(x=>x.id===cid);
   // only prefill an EMPTY miles field — never clobber GPS-tracked or hand-typed miles
-  if (c && c.miles && !document.getElementById('trip-miles').value) document.getElementById('trip-miles').value = c.miles;
+  // A customer holds ONE-WAY miles and this box is there and back.
+  if (c && c.miles && !document.getElementById('trip-miles').value) document.getElementById('trip-miles').value = roundTripMiles(c);
   // build maps link from base -> client address
   const link = document.getElementById('trip-maps-link');
   if (c && c.address && profile.base_address) {
@@ -6218,7 +6230,7 @@ function onTripClientChange() {
       + '&dirflg=d';
     link.innerHTML = `<a href="${url}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none"><i class="ti ti-map-pin"></i> Open route in Maps</a>`;
   } else if (c && !c.miles) {
-    link.innerHTML = `<span style="color:var(--text3)">No saved miles for this client — enter manually or set it in their record.</span>`;
+    link.innerHTML = `<span style="color:var(--text3)">No miles saved for this customer. Type them above.</span>`;
   } else { link.innerHTML = ''; }
   calcTripMiles();
   updateTripFold();
@@ -6230,9 +6242,7 @@ function calcTripMiles() {
   const miles = parseFloat(document.getElementById('trip-miles').value)||0;
   const count = parseInt(document.getElementById('trip-count').value)||1;
   const total = miles*count;
-  document.getElementById('trip-total').innerHTML = total
-    ? `Logs <b style="color:var(--accent)">${total.toFixed(2)} mi</b>`
-    : `<span style="color:var(--text3)">Enter the miles above — that's what gets logged.</span>`;
+  document.getElementById('trip-total').innerHTML = total && count > 1 ? `Logs <b>${total.toFixed(2)} mi</b>` : '';
 }
 
 // What the collapsed "Optional links" fold says about itself. Same rule as the
@@ -6272,16 +6282,9 @@ function calcRecurTripMiles() {
   const miles = parseFloat(document.getElementById('recur-trip-miles').value)||0;
   const count = parseInt(document.getElementById('recur-trip-count').value)||1;
   const total = miles*count;
-  document.getElementById('recur-trip-total').innerHTML = total
-    ? `Logs <b style="color:var(--accent)">${total.toFixed(2)} mi</b> each time`
-    : `<span style="color:var(--text3)">Enter the miles above — that's what gets logged each time.</span>`;
+  document.getElementById('recur-trip-total').innerHTML = total && count > 1 ? `Logs <b>${total.toFixed(2)} mi</b> each time` : '';
 }
-// Name the customer's SAVED one-way figure and its round trip, in that order. The
-// miles field prefills from the raw one-way value (identical to the Log Trip form,
-// which is the point — the same customer must not produce two different numbers
-// depending on which form you opened), and this schedule then repeats whatever is
-// in it, unattended, for as long as it's active. Spelling both figures out is how
-// the owner catches a half-length trip BEFORE it becomes twelve of them.
+// Name the customer's saved distance both ways, so a wrong one is caught before it repeats.
 function paintRecurTripHint() {
   const el = document.getElementById('recur-trip-hint'); if (!el) return;
   // The picker it explains is data-module="invoicing" and sits hidden right above,
@@ -6306,7 +6309,7 @@ function onRecurTripClientChange() {
   const c = cache.customers.find(x=>x.id===document.getElementById('recur-trip-client').value);
   const mi = document.getElementById('recur-trip-miles');
   // Only ever fill an EMPTY field — never clobber a figure the user typed.
-  if (c && c.miles && !mi.value) mi.value = c.miles;
+  if (c && c.miles && !mi.value) mi.value = roundTripMiles(c);
   paintRecurTripHint();
   calcRecurTripMiles();
   updateRecurTripFold();
@@ -6415,6 +6418,9 @@ function openJobModal(job) {
   document.getElementById('job-repeat').checked = !!j.repeat_monthly;
   document.getElementById('job-done').checked = !!j.done;
   document.getElementById('job-delete-btn').style.display = j.id ? '' : 'none';
+  document.getElementById('job-done-row').style.display = j.id ? '' : 'none';   // nothing new is done yet
+  toggleFold('jobfold-notes', !!j.notes);
+  paintFormFolds();
   openModal('modal-job');
 }
 function editJob(id) { openJobModal((cache.jobs||[]).find(j=>j.id===id)); }
@@ -6442,6 +6448,8 @@ async function saveJob() {
       || (previous.remind_minutes ?? null) !== row.remind_minutes) row.reminded_at = null;
   if (!row.title) { showToast('Title is required','error'); return; }
   if (!row.date)  { showToast('Date is required','error'); return; }
+  // With no time it counted back from midnight, so "1 hour before" buzzed at 11 the night before.
+  if (row.remind_minutes != null && !row.time) { showToast('Pick a time, or set the reminder to No reminder','error'); return; }
 
   // Un-checking the repeat box → confirm before purging the rest of the series.
   // Siblings = other jobs with matching title + customer_id that were generated as
@@ -6492,7 +6500,7 @@ async function saveJob() {
   let extra = 0;
   if (repeatMonthly) extra = await generateMonthlyJobInstances({...(onlyThis ? {...row, title:previous.title, customer_id:previous.customer_id, date:previous.date} : row), id: savedId}, 11);
 
-  let msg = 'Job saved';
+  let msg = 'Event saved';
   if (moved)   msg += ` · ${moved} later updated`;
   if (extra)   msg += ` · ${extra} more scheduled`;
   if (removed) msg += ` · ${removed} removed`;
@@ -6605,11 +6613,13 @@ async function saveBills(arr){
   return true;
 }
 async function savePayScheduleObj(sched, label){
+  const was = { pay_schedule: profile.pay_schedule, reimburse_label: profile.reimburse_label };
   profile.pay_schedule = sched;
   const row = {id:currentUser.id, pay_schedule:sched};
   if (label!=null){ profile.reimburse_label = label; row.reimburse_label = label; }
-  if (currentUser){ const {error}=await sb.from('profiles').upsert(row);
-    if (error && !/pay_schedule|reimburse_label/i.test(error.message||'')) showToast(error.message,'error'); }
+  const {error}=await sb.from('profiles').upsert(row);
+  if (error && !/pay_schedule|reimburse_label/i.test(error.message||'')) { Object.assign(profile, was); showToast(error.message,'error'); return false; }
+  return true;
 }
 
 // ── Actual paycheck amounts (what you were really paid), keyed by payday date ──
@@ -6952,6 +6962,8 @@ function openPayScheduleModal(){
   document.getElementById('pay-freq').value = s.freq || 'biweekly';
   document.getElementById('pay-reimb-label').value = (profile && profile.reimburse_label) || '';
   renderPayFields();
+  toggleFold('payfold-label', false);
+  paintFormFolds();
   openModal('modal-payschedule');
 }
 function renderPayFields(){
@@ -6985,7 +6997,9 @@ async function savePaySchedule(){
   else if (f==='semimonthly'){ const d1=parseInt(document.getElementById('pay-day1').value), d2=parseInt(document.getElementById('pay-day2').value); if(!d1||!d2){showToast('Enter both paydays','error');return;} sched.days=[d1,d2].sort((a,b)=>a-b); }
   else { const a=document.getElementById('pay-anchor').value; if(!a){showToast('Pick a recent payday','error');return;} sched.anchor=a; }
   const wkEl=document.getElementById('pay-weekend'); if (wkEl && (f==='monthly'||f==='semimonthly')) sched.weekend=wkEl.value;
-  await savePayScheduleObj(sched, document.getElementById('pay-reimb-label').value.trim());
+  const days = [sched.day, ...(sched.days||[])].filter(d => d != null);
+  if (days.some(d => d < 1 || d > 31)) { showToast('A day of the month is 1 to 31','error'); return; }
+  if (!await savePayScheduleObj(sched, document.getElementById('pay-reimb-label').value.trim())) return;
   showToast('Pay schedule saved','success'); closeModal('modal-payschedule'); renderBudget();
 }
 
@@ -6997,8 +7011,7 @@ function toggleBillDueField(){
   const rec = document.getElementById('bill-recurring').checked;
   const hint = document.getElementById('bill-date-hint');
   if (hint) hint.textContent = rec
-    ? 'Repeats on this day every month. In a shorter month it falls on the last day.'
-    : 'A one-time bill — shows only in the month of this date.';
+    ? 'On this day every month, or the last day of a shorter one.' : '';
 }
 // The next upcoming occurrence of a day-of-month, always placed in a month long
 // enough to hold the day (so day 31 is a valid date the picker won't clamp). Only
@@ -7038,6 +7051,9 @@ function openBillModal(id){
   renderReconBankPicker('bill-recon-bank', 'bill-recon-bank-group', b ? 'b:'+b.id : null);
   document.getElementById('bill-delete-btn').style.display = b ? '' : 'none';
   updateBillNet();
+  toggleFold('billfold-reimb', !!(b && b.reimbursed));
+  toggleFold('billfold-more', !!(b && b.notes));
+  paintFormFolds();
   openModal('modal-bill');
 }
 function updateBillNet(){
@@ -7692,7 +7708,7 @@ function renderExpInvoiceOptions(selectedId) {
 }
 
 function updateExpFold() {
-  const sel = document.getElementById('exp-invoice'), out = document.getElementById('expfold-sum-reimb');
+  const sel = document.getElementById('exp-invoice'), out = document.getElementById('expfold-reimb-sum');
   if (!sel || !out) return;
   const inv = !isModuleHidden('invoicing') && sel.value && sel.selectedIndex >= 0 ? 'Invoice ' + sel.options[sel.selectedIndex].text : '';
   const yes = document.getElementById('exp-reimbursed').checked;
@@ -7847,8 +7863,11 @@ function openExpenseModal(exp) {
   document.getElementById('exp-reimbursed').checked = !!e.reimbursed;
   renderReceiptState(exp);
   ['exp-delete-btn','exp-dup-btn'].forEach(id => { document.getElementById(id).style.display = e.id ? '' : 'none'; });
-  toggleFold('expfold-reimb', !!(e.reimbursed || e.invoice_id));   // a fold that holds something opens itself
-  updateExpFold();
+  // A fold that holds something out of the ordinary opens itself.
+  toggleFold('expfold-pay', !!document.getElementById('exp-gift').value);
+  toggleFold('expfold-desc', !!e.description);
+  toggleFold('expfold-reimb', !!(e.reimbursed || e.invoice_id));
+  paintFormFolds();
   document.getElementById('cat-manager-inline').setAttribute('hidden','');  // start collapsed each open
   openModal('modal-expense');
 }
@@ -7908,7 +7927,7 @@ function renderReconBankPicker(selectId, groupId, fp, opts) {
   if (!banks.length) {
     grp.style.display = 'none'; sel.innerHTML = '';
     if (!_plaidBanksPromise) ensurePlaidBanks().then(list => {
-      if (list && list.length && document.getElementById(selectId)) renderReconBankPicker(selectId, groupId, fp, opts);
+      if (list && list.length && document.getElementById(selectId)) { renderReconBankPicker(selectId, groupId, fp, opts); paintFormFolds(); }
     });
     return;
   }
@@ -8102,9 +8121,9 @@ let recurManagerKind = 'invoice';
 // another ternary. (The Worker can't import this, so it keeps its own copy of the
 // mapping right next to the query — see runRecurringReminders.)
 const RECUR_KINDS = {
-  invoice: { module:'invoicing', plural:'invoices', title:'Recurring invoices', single:'Recurring invoice', add:'New recurring invoice', type:'Recurring invoice', noun:'Draft invoice', hint:'e.g. Monthly maintenance — Acme' },
-  expense: { module:'expenses',  plural:'expenses', title:'Recurring expenses', single:'Recurring expense', add:'New recurring expense', type:'Recurring expense', noun:'Expense',       hint:'e.g. Adobe subscription' },
-  trip:    { module:'mileage',   plural:'trips',    title:'Recurring trips',    single:'Recurring trip',    add:'New recurring trip',    type:'Recurring trip',    noun:'Trip',          hint:'e.g. Weekly bank run' },
+  invoice: { module:'invoicing', plural:'invoices', title:'Recurring invoices', single:'Recurring invoice', add:'New recurring invoice', type:'Recurring invoice', noun:'Draft invoice', hint:'e.g. Monthly maintenance — Acme', does:'Makes a draft invoice for you to check and send.' },
+  expense: { module:'expenses',  plural:'expenses', title:'Recurring expenses', single:'Recurring expense', add:'New recurring expense', type:'Recurring expense', noun:'Expense',       hint:'e.g. Adobe subscription', does:'Adds the expense for you.' },
+  trip:    { module:'mileage',   plural:'trips',    title:'Recurring trips',    single:'Recurring trip',    add:'New recurring trip',    type:'Recurring trip',    noun:'Trip',          hint:'e.g. Weekly bank run', does:'Adds the trip to your mileage log for you.' },
 };
 function recurMeta(kind) { return RECUR_KINDS[kind] || RECUR_KINDS.expense; }
 function recurHidden(kind) { return isModuleHidden(recurMeta(kind).module); }
@@ -8170,7 +8189,7 @@ async function genOneRecurring(rec, dstr) {
     const amount = parseFloat(d.amount||0);
     const taxR = parseFloat(profile.tax||0)/100;
     const cust = cache.customers.find(c=>c.id===d.customer_id);
-    const dueDate = (()=>{ const dd=parseDate(dstr); dd.setDate(dd.getDate()+(parseInt(d.due_days)||30)); return dd.toISOString().slice(0,10); })();
+    const dueDate = (()=>{ const dd=parseDate(dstr); dd.setDate(dd.getDate()+(parseInt(d.due_days,10)>=0 ? parseInt(d.due_days,10) : 30)); return dd.toISOString().slice(0,10); })();
     const row = {user_id:currentUser.id,number:nextInvoiceNumber(),customer_id:d.customer_id||null,customer_name:cust?cust.name:'',date:dstr,due:dueDate,status:'draft',lines:[{desc:d.description||rec.label||'Service',qty:1,rate:amount,amount:amount}],subtotal:amount,tax:amount*taxR,total:amount+amount*taxR,notes:d.notes||'',miles:0,trips:1,total_miles:0,amount_paid:0,paid_date:null,payment_method:null};
     const r = await sb.from('invoices').insert(row).select().single();
     // Throws for the same reason as the expense branch — plus one of its own: the
@@ -8283,6 +8302,14 @@ function renderRecurringList(kind) {
   }).join('');
 }
 
+// 0 is a real answer ("due the same day"); only a blank means the usual 30.
+function dueDaysOr30(v) { const n = parseInt(v, 10); return n >= 0 ? n : 30; }
+// What a schedule is called when nobody named it, so the list, the bell and the reminder
+// always have something to say.
+function recurAutoLabel(kind, d) {
+  const cust = (cache.customers.find(c=>c.id===d.customer_id)||{}).name || '';
+  return (kind==='trip' ? d.purpose || cust : kind==='invoice' ? d.description || cust : d.vendor) || recurMeta(kind).single;
+}
 function openRecurEdit(kind, rec) {
   // `rec.id` — not `rec`. repeatTrip() hands in a SYNTHETIC template built from the
   // trip on screen, which has no id: `rec ? rec.id : ''` would set the field to the
@@ -8291,8 +8318,15 @@ function openRecurEdit(kind, rec) {
   document.getElementById('recur-id').value = (rec && rec.id) ? rec.id : '';
   document.getElementById('recur-kind').value = kind;
   const meta = recurMeta(kind);
-  document.getElementById('recur-edit-title').textContent = ((rec && rec.id) ? 'Edit ' : 'New ') + meta.single;
-  document.getElementById('recur-label').value = rec?(rec.label||''):'';
+  document.getElementById('recur-edit-title').textContent = ((rec && rec.id) ? 'Edit ' : 'New ') + meta.single.toLowerCase();
+  // Shown only when it was really typed, so an automatic name keeps following the details.
+  const label = rec ? (rec.label||'') : '';
+  document.getElementById('recur-label').value = label === recurAutoLabel(kind, (rec&&rec.data)||{}) ? '' : label;
+  document.getElementById('recur-label-hint').textContent = 'Leave blank to use the ' + (kind==='trip' ? 'purpose' : kind==='invoice' ? 'service' : 'vendor') + '.';
+  document.getElementById('recur-does').textContent = meta.does;
+  document.getElementById('recur-active-row').style.display = (rec && rec.id) ? '' : 'none';
+  document.getElementById('recur-inv-more').style.display = kind==='invoice' ? '' : 'none';
+  document.getElementById('recur-exp-more').style.display = kind==='expense' ? '' : 'none';
   // The placeholder has to describe the kind being set up — "Monthly maintenance —
   // Acme" over a trip schedule is an invoice's example on the wrong form.
   document.getElementById('recur-label').placeholder = meta.hint;
@@ -8333,9 +8367,13 @@ function openRecurEdit(kind, rec) {
     selectValuePreserving(csel, d.category||'Other');
     document.getElementById('recur-exp-vendor').value = d.vendor||'';
     document.getElementById('recur-exp-amount').value = d.amount!=null?d.amount:'';
-    document.getElementById('recur-exp-method').value = d.method||'';
+    const msel = document.getElementById('recur-exp-method');
+    msel.innerHTML = '<option value="">—</option>' + EXP_METHODS.map(m=>`<option>${escHtml(m)}</option>`).join('');
+    selectValuePreserving(msel, d.method||'');
     document.getElementById('recur-exp-desc').value = d.description||'';
   }
+  toggleFold('recurfold-more', !!(d.notes || (kind==='expense' && d.description) || document.getElementById('recur-label').value));
+  paintFormFolds();
   closeModal('modal-recurring');
   openModal('modal-recur-edit');
 }
@@ -8352,8 +8390,9 @@ async function saveRecurring() {
     // one would make recurring mileage unusable for anyone running Mileage alone.
     if (!data.miles) { showToast('Enter the miles for this trip','error'); return; }
   } else if (kind==='invoice') {
-    data = {customer_id:document.getElementById('recur-inv-customer').value||null,description:document.getElementById('recur-inv-desc').value,amount:parseFloat(document.getElementById('recur-inv-amount').value)||0,due_days:parseInt(document.getElementById('recur-inv-due').value)||30,notes:document.getElementById('recur-inv-notes').value};
+    data = {customer_id:document.getElementById('recur-inv-customer').value||null,description:document.getElementById('recur-inv-desc').value,amount:parseFloat(document.getElementById('recur-inv-amount').value)||0,due_days:dueDaysOr30(document.getElementById('recur-inv-due').value),notes:document.getElementById('recur-inv-notes').value};
     if (!data.customer_id) { showToast('Customer is required','error'); return; }
+    if (!data.amount) { showToast('Enter the amount','error'); return; }
   } else {
     data = {vendor:document.getElementById('recur-exp-vendor').value,category:document.getElementById('recur-exp-category').value,amount:parseFloat(document.getElementById('recur-exp-amount').value)||0,method:document.getElementById('recur-exp-method').value,description:document.getElementById('recur-exp-desc').value};
     if (!data.vendor) { showToast('Vendor is required','error'); return; }
@@ -8365,7 +8404,7 @@ async function saveRecurring() {
   const nextDate = document.getElementById('recur-next').value||today();
   const prevRec = id ? (cache.recurring||[]).find(x=>x.id===id) : null;
   data.day = (prevRec && prevRec.next_date===nextDate && prevRec.data && prevRec.data.day) || parseInt(nextDate.slice(8,10),10);
-  const row = {user_id:currentUser.id,kind:kind,label:document.getElementById('recur-label').value,frequency:document.getElementById('recur-freq').value,next_date:nextDate,active:document.getElementById('recur-active').checked,notify:document.getElementById('recur-notify').checked,data:data};
+  const row = {user_id:currentUser.id,kind:kind,label:document.getElementById('recur-label').value.trim()||recurAutoLabel(kind,data),frequency:document.getElementById('recur-freq').value,next_date:nextDate,active:document.getElementById('recur-active').checked,notify:document.getElementById('recur-notify').checked,data:data};
   let err;
   if (id) { const r=await sb.from('recurring').update(row).eq('id',id); err=r.error; if(!err){const idx=cache.recurring.findIndex(x=>x.id===id); if(idx>-1)cache.recurring[idx]={...cache.recurring[idx],...row,id};} }
   else { const r=await sb.from('recurring').insert(row).select().single(); err=r.error; if(!err&&r.data)cache.recurring.unshift(r.data); }
@@ -10766,6 +10805,7 @@ function addExpenseFromTxn(idx) {
   // the picker with no default. Passed as an argument, never parked in a global —
   // see the defaultBank note on renderReconBankPicker.
   renderReconBankPicker('exp-recon-bank', 'exp-recon-bank-group', null, { defaultBank: activeReconBank() });
+  paintFormFolds();
   _recPairTxn = idx;
 }
 
@@ -11085,6 +11125,10 @@ function renderOwnerTx() {
   }).join('') + (rows.length > 6 ? `<div style="text-align:center;padding-top:.55rem"><button class="btn btn-sm" onclick="_ownerTxShowAll=!_ownerTxShowAll;renderOwnerTx()" style="font-size:11px;color:var(--text3)">${_ownerTxShowAll?'Show recent only':'Show all '+rows.length}</button></div>` : '');
 }
 
+function setOwnerKind(v) {
+  document.getElementById('owner-tx-kind').value = v;
+  document.querySelectorAll('#owner-kind-seg button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+}
 function openOwnerTxModal(tx) {
   const aSel = document.getElementById('owner-tx-account');
   aSel.innerHTML = '<option value="">— none —</option>' + (cache.accounts||[]).map(a=>`<option value="${a.id}">${escHtml(a.name)}</option>`).join('');
@@ -11105,6 +11149,8 @@ function openOwnerTxModal(tx) {
     document.getElementById('owner-tx-account').value = '';
     document.getElementById('owner-tx-note').value = '';
   }
+  setOwnerKind(document.getElementById('owner-tx-kind').value);
+  document.getElementById('owner-tx-account-group').style.display = (cache.accounts||[]).length ? '' : 'none';
   const del = document.getElementById('owner-tx-delete-btn');
   if (del) del.style.display = tx ? '' : 'none';
   openModal('modal-owner-tx');
