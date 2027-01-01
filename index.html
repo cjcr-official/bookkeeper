@@ -1425,6 +1425,47 @@ tr.bulk-sel{background:var(--accent-bg)}
 .form-fold-body{display:none;padding:.15rem .75rem .85rem}
 .form-fold.open .form-fold-body{display:block}
 .form-fold-body>.form-group:last-child,.form-fold-body>.form-row:last-child{margin-bottom:0}
+/* ── THE INVOICE FORM (v535) ── */
+.form-fold.flat{border:0;border-top:1px solid var(--border);border-radius:0;margin-top:0;overflow:visible}
+.form-fold.flat .form-fold-head{padding:.85rem 0;min-height:46px}
+.form-fold.flat .form-fold-body{padding:.1rem 0 1rem}
+#invfold-details{border-top:0}
+#invfold-mileage{margin-top:1rem}
+.il-title{font-size:13px;font-weight:600;color:var(--text2);padding-top:.9rem;border-top:1px solid var(--border);margin-bottom:.5rem}
+.il-sub{font-size:13px;font-weight:600;color:var(--text2);margin:.9rem 0 .15rem}
+.il-hint{font-size:12px;color:var(--text3);line-height:1.45}
+.il-row{display:grid;gap:.5rem .6rem;align-items:end;padding-bottom:.8rem;margin-bottom:.8rem;border-bottom:1px solid var(--border);
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.1fr) 34px;grid-template-areas:"desc desc desc x" "qty rate amt amt"}
+.il-row.dated{grid-template-areas:"desc desc desc x" "qty rate amt amt" "date date date date"}
+.il-row.solo .il-desc{grid-column:1/-1}
+.il-row label,.il-amt{font-size:12px;font-weight:500;color:var(--text3);margin:0;min-width:0}
+.il-row input{min-height:42px;min-width:0;width:100%}
+.il-row label input{margin-top:.2rem}
+.il-desc{grid-area:desc}.il-date{grid-area:date}.il-qty{grid-area:qty}.il-rate{grid-area:rate}
+.il-amt{grid-area:amt;text-align:right}
+.il-amt b{display:block;margin-top:.2rem;line-height:42px;font-size:15px;color:var(--text);font-weight:600}
+.il-x{grid-area:x;height:42px;background:none;border:0;color:var(--text3);font-size:18px;cursor:pointer;padding:0}
+.il-exp{display:grid;grid-template-columns:minmax(0,1fr) 110px 34px;gap:.5rem .6rem;margin:.55rem 0}
+.il-exp input{min-height:42px;min-width:0;width:100%}
+.il-exp .il-x{grid-area:auto}
+.il-exp .il-date{grid-area:auto;grid-column:1/-1;font-size:12px;font-weight:500;color:var(--text3);margin:0}
+.il-add{display:flex;flex-wrap:wrap;gap:.5rem;margin:.9rem 0 .2rem}
+.il-add .btn{min-height:42px}
+.il-link{background:none;border:0;padding:.7rem 0;font-family:inherit;font-size:13px;font-weight:600;color:var(--accent-text);cursor:pointer;text-align:left}
+.inv-sum{border-top:1px solid var(--border);margin:.6rem 0 1rem;padding-top:.8rem}
+#inv-tax-row{justify-content:space-between;font-size:13px;color:var(--text2);margin-bottom:.4rem}
+.inv-sum-total{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:700}
+.inv-sum-total span:last-child{font-size:22px}
+#inv-status-seg{margin-bottom:0}
+#inv-status-seg button{min-height:40px}
+#inv-status-seg button.active{background:var(--surface2);box-shadow:0 0 0 1px var(--border2)}
+[data-theme=light] #inv-status-seg button.active,[data-theme=sepia] #inv-status-seg button.active{background:var(--surface)}
+#inv-status-seg button.active[data-st=paid]{color:var(--green)}
+#inv-pay-fields{margin-top:1rem}
+#inv-pay-fields .form-row{row-gap:0}
+#invfold-details .form-row .form-group{margin-bottom:0}
+#inv-pay-fields .form-group{margin-bottom:.8rem}
+#inv-owed{font-size:13px;font-weight:600;color:var(--amber)}
 /* v523 polish. */
 .num{text-align:right!important;font-variant-numeric:tabular-nums}
 .quick button span{white-space:nowrap}
@@ -2119,96 +2160,84 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-body">
       <input type="hidden" id="inv-id">
       <button type="button" class="btn btn-full" id="inv-convert-btn" style="display:none;margin-bottom:1rem" onclick="convertEstimateInForm()"><i class="ti ti-file-invoice"></i> Turn into an invoice</button>
-      <!-- The top of the form is the whole common case: who it's for, when, and what
-           you did. Payment, customer expenses, mileage and notes are folds below the
-           total — see the .form-fold CSS note and updateInvFolds(). -->
-      <div class="form-row tight lead">
-        <div class="form-group"><label>Customer</label><select id="inv-customer" onchange="calcInvMiles()"><option value="">Select customer...</option></select></div>
-        <div class="form-group"><label id="inv-number-lbl">Invoice #</label><input id="inv-number" type="text"></div>
-      </div>
-      <div class="form-row tight">
-        <div class="form-group"><label id="inv-date-lbl">Invoice date</label><input id="inv-date" type="date"></div>
-        <div class="form-group"><label id="inv-due-lbl">Due date</label><input id="inv-due" type="date"></div>
-      </div>
-      <div id="inv-lines-wrap" style="margin-bottom:1rem"></div>
-      <button class="btn btn-sm" onclick="addInvLine()"><i class="ti ti-plus"></i> Add line</button>
-      <div style="font-size:11px;color:var(--text3);margin-top:.4rem">Leave a line's date blank to use the date above.</div>
-
-      <!-- Customer expenses add to the total, so the fold sits ABOVE it — everything
-           that makes the number is on the same side of it. Written into the EXPENSES
-           ledger, so the whole fold follows that section. Hidden only: openInvoiceModal
-           still fills it and saveInvoice still writes it, so an existing invoice never
-           loses its linked expenses. -->
-      <div class="form-fold no-est" id="invfold-expenses" data-module="expenses">
-        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleInvFold('expenses')">
+      <!-- v535: who, what you did, the total, and whether it's paid. Everything else is one
+           flat row that says what it holds. See "The invoice form" in CLAUDE.md. -->
+      <div class="form-group" style="margin-bottom:.25rem"><label>Customer</label><select id="inv-customer" onchange="pickInvCustomer()"><option value="">Select customer...</option></select></div>
+      <div class="form-fold flat" id="invfold-details">
+        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleInvFold('details')">
           <i class="ti ti-chevron-right form-fold-chev"></i>
-          <span>Customer expenses</span>
-          <span class="form-fold-sum" id="invfold-sum-expenses"></span>
+          <span>Number &amp; dates</span>
+          <span class="form-fold-sum" id="invfold-sum-details"></span>
         </button>
         <div class="form-fold-body">
-          <div style="font-size:11px;color:var(--text3);margin-bottom:.6rem">Parts/items the customer reimburses. Added to the invoice and logged as reimbursed expenses (excluded from profit).</div>
-          <div id="inv-exp-wrap"></div>
-          <button class="btn btn-sm" onclick="addInvExpense()"><i class="ti ti-plus"></i> Add customer expense</button>
-        </div>
-      </div>
-
-      <div style="margin-top:1rem;text-align:right;font-size:13.5px">
-        <div style="display:flex;justify-content:flex-end;gap:1.5rem;padding:.25rem 0;color:var(--text2)"><span>Subtotal:</span><span id="inv-subtotal">$0.00</span></div>
-        <div id="inv-tax-row" style="display:flex;justify-content:flex-end;gap:1.5rem;padding:.25rem 0;color:var(--text2)"><span>Tax (<span id="inv-tax-pct">0</span>%):</span><span id="inv-tax-amt">$0.00</span></div>
-        <div style="display:flex;justify-content:flex-end;gap:1.5rem;padding:.4rem 0;font-weight:600;font-size:15px;border-top:1px solid var(--border);margin-top:.25rem"><span>Total:</span><span id="inv-total">$0.00</span></div>
-      </div>
-
-      <!-- Status and payment are ONE decision (recording the money is what makes an
-           invoice Paid), so they share a fold instead of sitting in two places. -->
-      <div class="form-fold no-est" id="invfold-payment">
-        <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleInvFold('payment')">
-          <i class="ti ti-chevron-right form-fold-chev"></i>
-          <span>Status &amp; payment</span>
-          <span class="form-fold-sum" id="invfold-sum-payment"></span>
-        </button>
-        <div class="form-fold-body">
-          <div class="form-group"><label>Status</label>
-            <select id="inv-status" onchange="updateInvFolds()"><option value="draft">Draft</option><option value="sent">Sent</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select>
-          </div>
-          <div style="font-size:11px;color:var(--text3);margin:-.35rem 0 .6rem">Recording the full amount below marks it Paid.</div>
+          <div class="form-group"><label id="inv-number-lbl">Invoice #</label><input id="inv-number" type="text" oninput="updateInvFolds()"></div>
           <div class="form-row tight">
-            <div class="form-group"><label>Method</label><select id="inv-pay-method" onchange="updateInvFolds()"><option value="">—</option><option>Check</option><option>Card</option><option>Bank Transfer</option><option>Zelle</option><option>Venmo</option><option>Cash</option><option>Other</option></select></div>
-            <div class="form-group"><label>Amount paid</label><input id="inv-amount-paid" type="number" min="0" step="0.01" placeholder="0.00" oninput="updateInvFolds()"></div>
-            <div class="form-group"><label>Paid date</label><input id="inv-paid-date" type="date"></div>
-          </div>
-          <button class="btn btn-sm" type="button" onclick="markInvoicePaidFull()"><i class="ti ti-cash"></i> Mark paid in full</button>
-          <div class="form-group" id="inv-recon-bank-group" style="display:none;margin-top:.6rem"><label>Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears)</span></label>
-            <select id="inv-recon-bank"></select>
+            <div class="form-group"><label id="inv-date-lbl">Invoice date</label><input id="inv-date" type="date" onchange="updateInvFolds()"></div>
+            <div class="form-group"><label id="inv-due-lbl">Due date</label><input id="inv-due" type="date" onchange="updateInvFolds()"></div>
           </div>
         </div>
       </div>
 
-      <!-- Mileage on an invoice belongs to the Mileage section — hidden with it. -->
-      <div class="form-fold no-est" id="invfold-mileage" data-module="mileage">
+      <div class="il-title">Items</div>
+      <div id="inv-lines-wrap"></div>
+      <!-- Written into the EXPENSES ledger, so it follows that section. Hidden only: an
+           existing invoice never loses its linked expenses. Empty until one is added. -->
+      <div class="no-est" data-module="expenses"><div id="inv-exp-wrap"></div></div>
+      <div class="il-add">
+        <button type="button" class="btn btn-sm" onclick="addInvLine()"><i class="ti ti-plus"></i> Add item</button>
+        <button type="button" class="btn btn-sm no-est" data-module="expenses" onclick="addInvExpense()"><i class="ti ti-plus"></i> Customer expense</button>
+      </div>
+      <button type="button" class="il-link" id="inv-dates-btn" onclick="showInvLineDates()">Give each item its own date</button>
+
+      <div class="inv-sum">
+        <div id="inv-tax-row" style="display:none"><span>Subtotal <b id="inv-subtotal">$0.00</b></span><span>Tax (<span id="inv-tax-pct">0</span>%) <b id="inv-tax-amt">$0.00</b></span></div>
+        <div class="inv-sum-total"><span>Total</span><span id="inv-total">$0.00</span></div>
+      </div>
+
+      <div class="no-est">
+        <div class="seg seg-full" id="inv-status-seg" role="group" aria-label="Status">
+          <button type="button" data-st="draft" onclick="setInvStatus('draft')">Draft</button>
+          <button type="button" data-st="sent" onclick="setInvStatus('sent')">Sent</button>
+          <button type="button" data-st="paid" onclick="setInvStatus('paid')">Paid</button>
+        </div>
+        <!-- Holds the stored value; the buttons above are its face. Overdue is worked out
+             from the due date, so it isn't a choice. -->
+        <select id="inv-status" style="display:none" aria-hidden="true" tabindex="-1"><option value="draft">Draft</option><option value="sent">Sent</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select>
+        <button type="button" class="il-link" id="inv-part-btn" onclick="openInvPartPayment()">Record a part payment</button>
+        <div id="inv-pay-fields" style="display:none">
+          <div class="form-row tight">
+            <div class="form-group"><label>Amount paid</label><input id="inv-amount-paid" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="_invPayAuto=false;updateInvFolds()"></div>
+            <div class="form-group"><label>Date paid</label><input id="inv-paid-date" type="date"></div>
+            <div class="form-group"><label>Method</label><select id="inv-pay-method"><option value="">—</option><option>Check</option><option>Card</option><option>Bank Transfer</option><option>Zelle</option><option>Venmo</option><option>Cash</option><option>Other</option></select></div>
+            <div class="form-group" id="inv-recon-bank-group" style="display:none"><label>Bank account</label><select id="inv-recon-bank"></select></div>
+          </div>
+          <div id="inv-owed"></div>
+        </div>
+      </div>
+
+      <!-- Mileage on an invoice belongs to the Mileage section, hidden with it. -->
+      <div class="form-fold flat no-est" id="invfold-mileage" data-module="mileage">
         <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleInvFold('mileage')">
           <i class="ti ti-chevron-right form-fold-chev"></i>
           <span>Mileage</span>
           <span class="form-fold-sum" id="invfold-sum-mileage"></span>
         </button>
         <div class="form-fold-body">
-          <div style="font-size:11px;color:var(--text3);margin-bottom:.6rem">Round trip = the customer's one-way miles × 2.</div>
-          <div class="form-row tight">
-            <div class="form-group"><label>Trips made</label><input id="inv-trips" type="number" inputmode="numeric" min="0" step="1" value="0" oninput="calcInvMiles()"></div>
-            <div class="form-group"><label>Per trip</label><input id="inv-miles" type="number" readonly style="background:var(--bg2)" placeholder="—"></div>
-            <div class="form-group"><label>Total miles</label><input id="inv-total-miles" type="text" readonly style="background:var(--bg2);font-weight:700"></div>
-          </div>
+          <div class="form-group"><label>Round trips made</label><input id="inv-trips" type="number" inputmode="numeric" min="0" step="1" placeholder="0" oninput="calcInvMiles()"></div>
+          <input type="hidden" id="inv-miles"><input type="hidden" id="inv-total-miles">
+          <div id="inv-miles-line" class="il-hint"></div>
         </div>
       </div>
 
-      <div class="form-fold" id="invfold-notes">
+      <div class="form-fold flat" id="invfold-notes">
         <button type="button" class="form-fold-head" aria-expanded="false" onclick="toggleInvFold('notes')">
           <i class="ti ti-chevron-right form-fold-chev"></i>
           <span>Notes</span>
           <span class="form-fold-sum" id="invfold-sum-notes"></span>
         </button>
         <div class="form-fold-body">
-          <textarea id="inv-notes" rows="2" oninput="updateInvFolds()"></textarea>
-          <div style="font-size:11px;color:var(--text3);margin-top:.4rem">Prints under the total. The invoice already ends with &ldquo;Thank you for your business!&rdquo;, so notes that only say that are skipped.</div>
+          <textarea id="inv-notes" rows="3" aria-label="Notes" oninput="updateInvFolds()"></textarea>
+          <div class="il-hint">Prints under the total. A thank-you is already at the bottom.</div>
         </div>
       </div>
     </div>
@@ -4728,22 +4757,101 @@ function updateInvFolds() {
   const set = (key, txt) => { const el = document.getElementById('invfold-sum-' + key); if (el) el.textContent = txt; };
   const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
 
-  const paid = parseFloat(val('inv-amount-paid') || 0) || 0;
-  const stSel = document.getElementById('inv-status');
-  const stTxt = stSel && stSel.selectedIndex >= 0 ? stSel.options[stSel.selectedIndex].text : 'Draft';
-  const method = val('inv-pay-method');
-  set('payment', paid > 0 ? stTxt + ' · ' + fmt(paid) + (method ? ' ' + method : '') : stTxt + ' · nothing recorded');
+  const due = val('inv-due'), date = val('inv-date');
+  set('details', [val('inv-number') ? (editingEstimate ? '' : '#') + val('inv-number') : 'No number', date ? stDate(date) : 'No date',
+    due ? (editingEstimate ? 'good to ' : 'due ') + stDate(due) : ''].filter(Boolean).join(' · '));
 
   const trips = parseFloat(val('inv-trips') || 0) || 0;
   const miles = val('inv-total-miles');
-  set('mileage', trips > 0 ? trips + (trips === 1 ? ' trip' : ' trips') + (miles ? ' · ' + miles + ' mi' : '') : 'None');
-
-  const rows = (typeof editingInvExpenses !== 'undefined' && editingInvExpenses) ? editingInvExpenses : [];
-  const expTotal = rows.reduce((t, e) => t + (parseFloat(e.amount) || 0), 0);
-  set('expenses', rows.length ? rows.length + (rows.length === 1 ? ' item · ' : ' items · ') + fmt(expTotal) : 'None');
+  set('mileage', trips > 0 ? trips + (trips === 1 ? ' trip' : ' trips') + (parseFloat(miles) ? ' · ' + miles + ' mi' : ' · no miles saved') : 'None');
 
   const notes = (val('inv-notes') || '').trim();
   set('notes', notes ? (notes.length > 34 ? notes.slice(0, 33) + '…' : notes) : 'None');
+  paintInvPayment();
+}
+
+// ── Status and payment on the invoice form (v535) ──
+let _invPayAuto = false;      // Paid was tapped: the amount follows the total until it's typed over
+let _invPayStash = null;      // what Draft/Sent took off, so tapping Paid again puts it back
+let _invPartOpen = false;     // "Record a part payment" was tapped
+// The ONE rule for what a payment makes an invoice, used by the buttons and by Save.
+// Part of the money is never Paid: balanceDue() reads Paid as owing nothing, so the rest
+// of the bill silently dropped out of Outstanding. An old invoice saved that way keeps its
+// status until its amount or total is changed.
+function invPayStatus(status, paid, total, prev) {
+  const p = Math.round((paid||0)*100), t = Math.round((total||0)*100);
+  if (t > 0 && p >= t) return 'paid';
+  const asItWas = prev && prev.status === 'paid' && Math.round((parseFloat(prev.amount_paid)||0)*100) === p && Math.round((parseFloat(prev.total)||0)*100) === t;
+  return status === 'paid' && p > 0 && p < t && !asItWas ? 'sent' : status;
+}
+function invFormTotal() { const sub = invEditingSubtotal(); return cents(sub + sub*(parseFloat(profile.tax||0)/100)); }
+function invFormPrev() { const id = document.getElementById('inv-id').value; return id ? (cache.invoices||[]).find(i => i.id === id) : null; }
+function paintInvPayment() {
+  const val = id => document.getElementById(id).value;
+  const total = invFormTotal(), paid = parseFloat(val('inv-amount-paid')) || 0;
+  const raw = val('inv-status'), st = invPayStatus(raw, paid, total, invFormPrev());
+  document.querySelectorAll('#inv-status-seg button').forEach(b => {
+    const on = b.dataset.st === (st === 'overdue' ? 'sent' : st);
+    b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
+  });
+  const open = raw === 'paid' || st === 'paid' || paid > 0 || _invPartOpen;
+  document.getElementById('inv-pay-fields').style.display = open ? '' : 'none';
+  document.getElementById('inv-part-btn').style.display = !open && st !== 'draft' ? '' : 'none';
+  document.getElementById('inv-owed').textContent = paid > 0 && st !== 'paid' ? 'Still owed: ' + fmt(total - paid) : '';
+}
+function setInvStatus(s) {
+  const el = id => document.getElementById(id), pay = ['inv-amount-paid', 'inv-paid-date', 'inv-pay-method'];
+  const paid = parseFloat(el('inv-amount-paid').value) || 0;
+  const now = invPayStatus(el('inv-status').value, paid, invFormTotal(), invFormPrev());
+  if (s === 'paid') {
+    if (now === 'paid') return;
+    if (_invPayStash) {
+      pay.forEach((id, n) => { el(id).value = _invPayStash.vals[n]; });
+      _invPayAuto = _invPayStash.auto; _invPayStash = null;
+      el('inv-status').value = 'paid'; calcInvTotals();
+    } else markInvoicePaidFull();
+    return;
+  }
+  // Not paid after all: the payment has to go too, or Save would read the full amount and
+  // turn it straight back to Paid. A part payment stays.
+  if (now === 'paid') {
+    _invPayStash = { vals: pay.map(id => el(id).value), auto: _invPayAuto };
+    pay.forEach(id => { el(id).value = ''; });
+    _invPayAuto = false; _invPartOpen = false;
+  }
+  el('inv-status').value = s;
+  updateInvFolds();
+}
+function openInvPartPayment() {
+  _invPartOpen = true;
+  if (!document.getElementById('inv-paid-date').value) document.getElementById('inv-paid-date').value = today();
+  paintInvPayment();
+  document.getElementById('inv-amount-paid').focus();
+}
+
+// ── Customer on the invoice form ──
+function fillInvCustomers(selected) {
+  const sel = document.getElementById('inv-customer');
+  sel.innerHTML = '<option value="">Select customer...</option><option value="__new">+ New customer</option>'
+    + cache.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>`<option value="${c.id}">${escHtml(c.name)}</option>`).join('');
+  sel.value = selected || '';
+  sel.dataset.was = sel.value;
+}
+async function pickInvCustomer() {
+  const sel = document.getElementById('inv-customer');
+  if (sel.value !== '__new') { sel.dataset.was = sel.value; calcInvMiles(true); return; }
+  sel.value = sel.dataset.was || '';      // never leave the placeholder row picked
+  const name = ((await askText({ title:'New customer', label:'Company or name', okLabel:'Add',
+    hint:'You can add their address and phone later, under Customers.' })) || '').trim();
+  if (!name) return;
+  let c = cache.customers.find(x => (x.name||'').trim().toLowerCase() === name.toLowerCase());
+  if (!c) {
+    const r = await sb.from('customers').insert({ user_id: currentUser.id, name }).select().single();
+    if (r.error) { showToast(r.error.message, 'error'); return; }
+    c = r.data; cache.customers.push(c);
+  }
+  fillInvCustomers(c.id);
+  calcInvMiles(true);
 }
 
 // Invoices, expenses and trips can be added or edited without leaving Home (its shortcuts,
@@ -4759,7 +4867,8 @@ function setEstimateForm(on) {
   document.getElementById('inv-date-lbl').textContent = on ? 'Estimate date' : 'Invoice date';
   document.getElementById('inv-due-lbl').textContent = on ? 'Valid until' : 'Due date';
   document.getElementById('inv-convert-btn').style.display = on && document.getElementById('inv-id').value ? '' : 'none';
-  document.getElementById('save-inv-btn').innerHTML = '<i class="ti ti-check"></i> Save ' + (on ? 'Estimate' : 'Invoice');
+  document.getElementById('save-inv-btn').innerHTML = '<i class="ti ti-check"></i> Save ' + (on ? 'estimate' : 'invoice');
+  updateInvFolds();
 }
 function nextEstimateNumber() {
   const yy = today().slice(2,4);
@@ -4802,13 +4911,13 @@ function openInvoiceModal(inv) {
   if (!recordsReady()) return false;
   _recPairInv = null;      // only buildInvoiceFromTxn re-arms this after opening
   const sel = document.getElementById('inv-customer');
-  sel.innerHTML = '<option value="">Select customer...</option>' + cache.customers.map(c=>`<option value="${c.id}">${escHtml(c.name)}</option>`).join('');
+  fillInvCustomers(inv ? inv.customer_id : '');
+  _invPayAuto = false; _invPayStash = null; _invPartOpen = false;
   document.getElementById('inv-tax-pct').textContent = profile.tax||0;
   document.getElementById('inv-tax-row').style.display = parseFloat(profile.tax||0) ? 'flex' : 'none';   // the PDF skips a zero tax line too
   if (inv) {
     document.getElementById('inv-modal-title').textContent = 'Edit invoice';
     document.getElementById('inv-id').value = inv.id;
-    sel.value = inv.customer_id||'';
     if (removedClientName(inv, 'customer_name')) { sel.options[0].textContent = inv.customer_name + ' (deleted customer)'; sel.value = ''; }
     document.getElementById('inv-number').value = inv.number;
     document.getElementById('inv-date').value = inv.date;
@@ -4821,7 +4930,10 @@ function openInvoiceModal(inv) {
     document.getElementById('inv-amount-paid').value = (inv.amount_paid!=null&&parseFloat(inv.amount_paid)>0)?inv.amount_paid:'';
     document.getElementById('inv-paid-date').value = inv.paid_date||'';
     document.getElementById('inv-notes').value = inv.notes||'';
-    document.getElementById('inv-trips').value = (inv.trips!=null?inv.trips:0);
+    document.getElementById('inv-trips').value = parseInt(inv.trips)||'';
+    // What was logged stays as it was. Working it out again from the customer rewrote old
+    // invoices when their distance changed, and deleted the trip if the customer was gone.
+    document.getElementById('inv-miles').value = parseInt(inv.trips) && parseFloat(inv.miles) || '';
     calcInvMiles();
     editingInvLines = JSON.parse(JSON.stringify(inv.lines||[]));
     // A blank row date means "follow the invoice date" (same rule as a line item), so a
@@ -4840,13 +4952,15 @@ function openInvoiceModal(inv) {
     document.getElementById('inv-paid-date').value = '';
     document.getElementById('inv-notes').value = profile.terms||'';
     document.getElementById('inv-miles').value = '';
-    document.getElementById('inv-trips').value = 0;
+    document.getElementById('inv-trips').value = '';
     document.getElementById('inv-total-miles').value = '';
     calcInvMiles();
     editingInvLines = [{desc:'',qty:1,rate:0,amount:0,date:''}];
     editingInvExpenses = [];
   }
   renderReconBankPicker('inv-recon-bank', 'inv-recon-bank-group', inv ? 'p:'+inv.id : null);
+  if (!editingInvLines.length) editingInvLines = [{desc:'',qty:1,rate:0,amount:0,date:''}];
+  _invLineDates = [...editingInvLines, ...editingInvExpenses].some(x => x.date);
   renderInvLines();
   // Nothing drew the billed-parts rows on open — the block was rendered only by
   // addInvExpense/removeInvExpense, so reopening an invoice with customer expenses
@@ -4858,9 +4972,8 @@ function openInvoiceModal(inv) {
   // so opening it for them would defeat the fold; only notes the user actually
   // changed count as content.
   const notesNow = (document.getElementById('inv-notes').value||'').trim();
-  toggleInvFold('payment',  !!(inv && (parseFloat(inv.amount_paid||0) > 0 || inv.payment_method || inv.paid_date)));
+  toggleInvFold('details',  false);
   toggleInvFold('mileage',  !!(inv && parseFloat(inv.trips||0) > 0));
-  toggleInvFold('expenses', editingInvExpenses.length > 0);
   toggleInvFold('notes',    !!notesNow && notesNow !== (profile.terms||'').trim());
   updateInvFolds();
   document.getElementById('inv-delete-btn').style.display = inv ? '' : 'none';
@@ -4885,49 +4998,23 @@ async function deleteFromForm(kind) {
 
 function editInvoice(id) { openInvoiceModal(cache.invoices.find(i=>i.id===id)); }
 
+// Each item can carry its own printed date. Most invoices never need it, so the date boxes
+// appear once asked for, or when any row already has one. Blank still means the invoice date.
+let _invLineDates = false;
+function showInvLineDates() { _invLineDates = true; renderInvLines(); renderInvExpenses(); }
+// One layout for phone and desktop (the .il-row grid), so turning the phone can't leave it stale.
 function renderInvLines() {
-  const wrap = document.getElementById('inv-lines-wrap');
-  const isMobile = window.innerWidth <= 768;
-  if (isMobile) {
-    // stacked card layout — description on top, qty/rate/amount in a row
-    wrap.innerHTML = editingInvLines.map((l,i)=>`
-      <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.65rem .7rem;margin-bottom:.5rem">
-        <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem">
-          <input type="text" value="${escHtml(l.desc||'')}" oninput="editingInvLines[${i}].desc=this.value" style="flex:1;font-size:13.5px;padding:.4rem .55rem" placeholder="Service or item...">
-          <button onclick="removeInvLine(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:18px;flex-shrink:0;padding:.2rem"><i class="ti ti-x"></i></button>
-        </div>
-        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem">
-          <label style="font-size:11px;margin:0;flex-shrink:0">Date</label>
-          <input type="date" value="${escHtml(l.date||'')}" onchange="editingInvLines[${i}].date=this.value" title="Blank = invoice date" style="font-size:13.5px;padding:.4rem .55rem">
-        </div>
-        <div style="display:flex;gap:.5rem;align-items:flex-end">
-          <div style="flex:1"><label style="font-size:11px;margin-bottom:.2rem">Qty</label><input type="number" value="${l.qty}" min="0" inputmode="decimal" oninput="editingInvLines[${i}].qty=+this.value;calcLine(${i})" style="font-size:13.5px;padding:.4rem;text-align:center"></div>
-          <div style="flex:1.3"><label style="font-size:11px;margin-bottom:.2rem">Rate</label><input type="number" value="${l.rate}" min="0" step="0.01" inputmode="decimal" oninput="editingInvLines[${i}].rate=+this.value;calcLine(${i})" style="font-size:13.5px;padding:.4rem;text-align:right"></div>
-          <div style="flex:1.3;text-align:right"><label style="font-size:11px;margin-bottom:.2rem">Amount</label><div id="line-amount-${i}" style="font-family:inherit;font-size:14px;font-weight:600;padding:.45rem 0">${fmt(l.amount||0)}</div></div>
-        </div>
-      </div>`).join('');
-  } else {
-    wrap.innerHTML = `<div style="border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden">
-      <table style="width:100%;border-collapse:collapse;table-layout:fixed" id="line-items-table">
-        <thead><tr>
-          <th style="background:var(--bg2);padding:.5rem .5rem;font-size:11px;color:var(--text3);font-family:inherit;width:140px;text-align:left">Date</th>
-          <th style="background:var(--bg2);padding:.5rem .75rem;font-size:11px;color:var(--text3);font-family:inherit;text-align:left">Description</th>
-          <th style="background:var(--bg2);padding:.5rem .5rem;font-size:11px;color:var(--text3);font-family:inherit;width:60px;text-align:center">Qty</th>
-          <th style="background:var(--bg2);padding:.5rem .5rem;font-size:11px;color:var(--text3);font-family:inherit;width:90px;text-align:right">Rate</th>
-          <th style="background:var(--bg2);padding:.5rem .5rem;font-size:11px;color:var(--text3);font-family:inherit;width:90px;text-align:right">Amount</th>
-          <th style="background:var(--bg2);width:32px"></th>
-        </tr></thead>
-        <tbody>${editingInvLines.map((l,i)=>`<tr>
-          <td style="padding:4px 4px"><input type="date" value="${escHtml(l.date||'')}" onchange="editingInvLines[${i}].date=this.value" title="Blank = invoice date" style="font-size:13px;padding:.3rem;width:100%"></td>
-          <td style="padding:4px 6px"><input type="text" value="${escHtml(l.desc||'')}" oninput="editingInvLines[${i}].desc=this.value" style="font-size:13px;padding:.3rem .5rem" placeholder="Service or item..."></td>
-          <td style="padding:4px 4px"><input type="number" value="${l.qty}" min="0" oninput="editingInvLines[${i}].qty=+this.value;calcLine(${i})" style="font-size:13px;padding:.3rem;text-align:center;width:55px"></td>
-          <td style="padding:4px 4px"><input type="number" value="${l.rate}" min="0" step="0.01" oninput="editingInvLines[${i}].rate=+this.value;calcLine(${i})" style="font-size:13px;padding:.3rem;text-align:right;width:80px"></td>
-          <td id="line-amount-${i}" style="padding:4px 6px;text-align:right;font-family:inherit;font-size:13px">${fmt(l.amount||0)}</td>
-          <td style="text-align:center"><button onclick="removeInvLine(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px"><i class="ti ti-x"></i></button></td>
-        </tr>`).join('')}</tbody>
-      </table>
-    </div>`;
-  }
+  const one = editingInvLines.length < 2;
+  document.getElementById('inv-lines-wrap').innerHTML = editingInvLines.map((l,i)=>`
+    <div class="il-row${one?' solo':''}${_invLineDates?' dated':''}">
+      <input class="il-desc" type="text" value="${escHtml(l.desc||'')}" oninput="editingInvLines[${i}].desc=this.value" placeholder="Service or item" aria-label="Service or item">
+      ${one?'':`<button type="button" class="il-x" aria-label="Remove item" onclick="removeInvLine(${i})"><i class="ti ti-x"></i></button>`}
+      ${_invLineDates?`<label class="il-date">Date (blank = invoice date)<input type="date" value="${escHtml(l.date||'')}" onchange="editingInvLines[${i}].date=this.value"></label>`:''}
+      <label class="il-qty">Qty<input type="number" value="${l.qty}" min="0" step="any" inputmode="decimal" oninput="editingInvLines[${i}].qty=+this.value;calcLine(${i})"></label>
+      <label class="il-rate">Price<input type="number" value="${l.rate||''}" placeholder="0.00" min="0" step="0.01" inputmode="decimal" oninput="editingInvLines[${i}].rate=+this.value;calcLine(${i})"></label>
+      <div class="il-amt">Amount<b id="line-amount-${i}">${fmt(l.amount||0)}</b></div>
+    </div>`).join('');
+  document.getElementById('inv-dates-btn').style.display = _invLineDates ? 'none' : '';
   calcInvTotals();
 }
 
@@ -4943,19 +5030,21 @@ function renderInvExpenses() {
   // drop any rows that reference an expense deleted from the log (keep unsaved rows with no id)
   editingInvExpenses = editingInvExpenses.filter(e=>!e.id || (cache.expenses||[]).some(x=>x.id===e.id));
   updateInvFolds();   // after the filter — the fold must count the rows that SURVIVED
-  if (!editingInvExpenses.length) { wrap.innerHTML = '<div style="font-size:12px;color:var(--text3);padding:.25rem 0 .6rem">None added.</div>'; return; }
-  wrap.innerHTML = editingInvExpenses.map((e,i)=>`
-    <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem;flex-wrap:wrap">
-      <input type="text" value="${escHtml(e.vendor||'')}" oninput="editingInvExpenses[${i}].vendor=this.value" placeholder="Vendor / item" style="flex:1;min-width:120px;font-size:13.5px;padding:.4rem .55rem">
-      <input type="number" value="${e.amount||''}" min="0" step="0.01" inputmode="decimal" oninput="editingInvExpenses[${i}].amount=+this.value;calcInvTotals()" placeholder="0.00" style="width:90px;font-size:13.5px;padding:.4rem;text-align:right">
-      <button class="btn btn-sm btn-danger" onclick="removeInvExpense(${i})"><i class="ti ti-x"></i></button>
-      <input type="date" value="${escHtml(e.date||'')}" onchange="editingInvExpenses[${i}].date=this.value" title="Blank = invoice date" style="flex-basis:100%;font-size:13.5px;padding:.4rem .55rem">
+  if (!editingInvExpenses.length) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = '<div class="il-sub">Customer expenses</div><div class="il-hint">Things you bought that they pay you back for. Also saved under Expenses, and left out of your profit.</div>'
+    + editingInvExpenses.map((e,i)=>`
+    <div class="il-exp">
+      <input class="il-vendor" type="text" value="${escHtml(e.vendor||'')}" oninput="editingInvExpenses[${i}].vendor=this.value" placeholder="Store or item" aria-label="Store or item">
+      <input type="number" value="${e.amount||''}" min="0" step="0.01" inputmode="decimal" oninput="editingInvExpenses[${i}].amount=+this.value;calcInvTotals()" placeholder="0.00" aria-label="Cost">
+      <button type="button" class="il-x" aria-label="Remove customer expense" onclick="removeInvExpense(${i})"><i class="ti ti-x"></i></button>
+      ${_invLineDates?`<label class="il-date">Date (blank = invoice date)<input type="date" value="${escHtml(e.date||'')}" onchange="editingInvExpenses[${i}].date=this.value"></label>`:''}
     </div>`).join('');
 }
-function addInvExpense() { editingInvExpenses.push({vendor:'',amount:0,category:'Other',date:''}); renderInvExpenses(); calcInvTotals(); }
+function addInvExpense() { editingInvExpenses.push({vendor:'',amount:0,category:'Other',date:''}); renderInvExpenses(); calcInvTotals(); focusLastOf('#inv-exp-wrap .il-vendor'); }
 function removeInvExpense(i) { editingInvExpenses.splice(i,1); renderInvExpenses(); calcInvTotals(); }
 
-function addInvLine() { editingInvLines.push({desc:'',qty:1,rate:0,amount:0,date:''}); renderInvLines(); }
+function addInvLine() { editingInvLines.push({desc:'',qty:1,rate:0,amount:0,date:''}); renderInvLines(); focusLastOf('#inv-lines-wrap .il-desc'); }
+function focusLastOf(q) { const all = document.querySelectorAll(q); if (all.length) all[all.length-1].focus(); }
 function removeInvLine(i) { editingInvLines.splice(i,1); renderInvLines(); }
 function invEditingSubtotal() {
   return cents(editingInvLines.reduce((s,l)=>s+(parseFloat(l.amount)||0),0)
@@ -4967,15 +5056,16 @@ function calcInvTotals() {
   document.getElementById('inv-subtotal').textContent = fmt(sub);
   document.getElementById('inv-tax-amt').textContent = fmt(sub*taxR);
   document.getElementById('inv-total').textContent = fmt(sub+sub*taxR);
+  if (_invPayAuto) document.getElementById('inv-amount-paid').value = invFormTotal() ? invFormTotal().toFixed(2) : '';
+  updateInvFolds();
 }
+// Paid, in full, today. The amount keeps up with the total if items are added after.
 function markInvoicePaidFull() {
-  const sub = invEditingSubtotal();
-  const total = sub + sub*(parseFloat(profile.tax||0)/100);
-  document.getElementById('inv-amount-paid').value = total.toFixed(2);
+  _invPayAuto = true;
   if (!document.getElementById('inv-paid-date').value) document.getElementById('inv-paid-date').value = today();
   document.getElementById('inv-status').value = 'paid';
+  calcInvTotals();
   updateInvFolds();
-  showToast('Marked paid in full — save to record','success');
 }
 
 async function saveInvoice() {
@@ -4983,7 +5073,7 @@ async function saveInvoice() {
   const custId = document.getElementById('inv-customer').value;
   const cust = cache.customers.find(c=>c.id===custId);
   const prev = id ? (cache.invoices||[]).find(i=>i.id===id) : null;
-  if (!document.getElementById('inv-date').value) { showToast('Pick an invoice date','error'); return; }
+  if (!document.getElementById('inv-date').value) { toggleInvFold('details', true); showToast('Pick an invoice date','error'); return; }
   const est = editingEstimate, what = est ? 'Estimate' : 'Invoice';
   let number = document.getElementById('inv-number').value.trim();
   if (est && !isEstimate({number})) number = 'EST-' + number;
@@ -4991,6 +5081,8 @@ async function saveInvoice() {
   const clash = !(prev && prev.number === number) && invoiceNumberClash(number, id);   // only when the number is new to this record
   if (clash && !confirm(`${what} #${number} already exists${clash.customer_name ? ' (' + clash.customer_name + ')' : ''}. Use the same number again?`)) return;
   const sub = invEditingSubtotal();
+  const missing = prev ? [] : [!custId && 'a customer', !(sub > 0) && 'an amount'].filter(Boolean);
+  if (missing.length && !confirm(`This ${what.toLowerCase()} doesn't have ${missing.join(' or ')}. Save it anyway?`)) return;
   const taxR = parseFloat(profile.tax||0)/100;
   const milesPer = parseFloat(document.getElementById('inv-miles').value)||0;
   const tripCount = parseInt(document.getElementById('inv-trips').value)||0;
@@ -5004,8 +5096,11 @@ async function saveInvoice() {
   // bank statement to match. Only on the CHANGE to paid: an old invoice that was
   // already paid has an unknown payment date, and today would be a wrong one.
   if (status==='paid' && !amountPaid && total>0 && !(prev && prev.status==='paid')) amountPaid = total;
-  // fully paid -> force Paid status and stamp a paid date if missing
-  if (total>0 && Math.round(amountPaid*100)>=Math.round(total*100)) { status='paid'; if(!paidDate) paidDate=today(); }
+  status = invPayStatus(status, amountPaid, total, prev);
+  if (status==='paid' && amountPaid>0 && !paidDate) paidDate = today();
+  // Overdue comes from the due date; stored, it stuck after the date was moved later.
+  const due = document.getElementById('inv-due').value;
+  if (status==='overdue' && (!due || due >= today())) status = 'sent';
   if (est) { status = 'draft'; amountPaid = 0; paidDate = null; }
   const row = {
     user_id: currentUser.id,
@@ -5014,7 +5109,7 @@ async function saveInvoice() {
     date: document.getElementById('inv-date').value,
     due: document.getElementById('inv-due').value||null,
     status: status,
-    lines: editingInvLines, subtotal: sub, tax: cents(sub*taxR), total: total,
+    lines: editingInvLines.filter(l => (l.desc||'').trim() || l.amount), subtotal: sub, tax: cents(sub*taxR), total: total,
     notes: document.getElementById('inv-notes').value,
     miles: milesPer, trips: tripCount, total_miles: totalMiles,
     amount_paid: amountPaid, paid_date: paidDate, payment_method: document.getElementById('inv-pay-method').value||null
@@ -5030,7 +5125,7 @@ async function saveInvoice() {
     if (!await syncInvoiceTrip(invId, row, totalMiles, milesPer, tripCount, cust)) unsaved++;
     unsaved += await syncInvoiceExpenses(invId, row, cust);
   }
-  btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save ' + what;
+  btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save ' + what.toLowerCase();
   if (err) { showToast(err.message,'error'); return; }
   // Tag which bank account this invoice's payment reconciles with (multi-bank only).
   if (invId) await applyReconBankPicker('inv-recon-bank', 'p:'+invId);
@@ -5049,7 +5144,7 @@ async function saveInvoice() {
     document.getElementById('inv-id').value = invId;
     document.getElementById('inv-modal-title').textContent = 'Edit invoice';
     renderInvoices();
-    showToast("Invoice saved, but its customer expenses or mileage didn't all save. Tap Save Invoice to try again.",'error');
+    showToast("Invoice saved, but its customer expenses or mileage didn't all save. Tap Save invoice to try again.",'error');
     return;
   }
   showToast(what + ' saved','success'); closeModal('modal-invoice'); renderInvoices(); refreshHome();
@@ -6244,14 +6339,18 @@ function repeatTrip() {
   });
 }
 
-function calcInvMiles() {
-  const cid = document.getElementById('inv-customer').value;
-  const cust = (cache.customers||[]).find(x=>x.id===cid);
+// `picked`: the customer was just chosen, so take their distance. Otherwise keep the one on
+// the invoice and only fill a blank.
+function calcInvMiles(picked) {
+  const el = id => document.getElementById(id);
+  const cust = (cache.customers||[]).find(x=>x.id===el('inv-customer').value);
   // Customer stores ONE-WAY miles; a full trip there and back is ×2.
-  const perTrip = cust ? (parseFloat(cust.miles)||0) * 2 : 0;
-  const count = parseInt(document.getElementById('inv-trips').value)||0;
-  document.getElementById('inv-miles').value = perTrip ? perTrip : '';
-  document.getElementById('inv-total-miles').value = (perTrip*count).toFixed(2);
+  const perTrip = (!picked && parseFloat(el('inv-miles').value)) || (cust ? (parseFloat(cust.miles)||0) * 2 : 0);
+  const count = parseInt(el('inv-trips').value)||0;
+  el('inv-miles').value = perTrip || '';
+  el('inv-total-miles').value = (perTrip*count).toFixed(2);
+  el('inv-miles-line').textContent = perTrip ? `${perTrip} miles there and back.` + (count ? ` Logs ${(perTrip*count).toFixed(2)} miles.` : '')
+    : cust ? `${cust.name} has no miles saved, so nothing will be logged. Add them under Customers.` : 'Pick a customer to use their miles.';
   updateInvFolds();
 }
 
@@ -10706,9 +10805,6 @@ function buildInvoiceFromTxn(idx) {
   // because openInvoiceModal already drew the picker with no default, and passed as an
   // argument — never parked in a global (see the defaultBank note on renderReconBankPicker).
   renderReconBankPicker('inv-recon-bank', 'inv-recon-bank-group', null, { defaultBank: activeReconBank() });
-  // The payment fold holds something now, so it has to be open — a folded summary
-  // reading "Paid · $35.00" on a form the user never filled in is not enough.
-  toggleInvFold('payment', true);
   updateInvFolds();
   _recPairInv = idx;
 }
