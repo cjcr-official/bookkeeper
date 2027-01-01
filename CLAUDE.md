@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **526** (see `version.json` — that file is the source of truth).
+Current version: **527** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1314,6 +1314,12 @@ minute until the cache refreshes.
   the ‹ 2026 › control (`paintYearNavs`), blank while there is only one year. Statements' months
   keep their own year. The P&L adds "By the date you were paid" (`revenueByPaidDate`) when it
   differs from the invoice-date figure; it is only as right as each invoice's paid date.
+- **Paid with a gift card (v527):** a `store_credits` row is money the bank already paid out, so
+  buying with it is an expense with no bank line. The expense form's gift card field (also in
+  a record's Statements sheet) stores `recon_bank['e:<id>'] = 'gift:<store credit id>'`, and the
+  matcher then treats it like a record on another bank. So **a `recon_bank` value is not always
+  an item_id**: check `giftIdOf()` before using one as a bank. What's left is derived
+  (`giftLeft`), never stored. A purchase split between card and bank is two expenses.
 - **Jobs / Calendar:** its own switchable section (`jobs`, no nav tab — see
   Sections). Add jobs (title + date + optional time + optional
   customer link + optional `remind_minutes` push reminder). The Calendar card

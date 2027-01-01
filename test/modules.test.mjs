@@ -539,6 +539,7 @@ function renderPickerSandbox(sel, banks, opts) {
     const bankDisplayName = b => b.item_id;
     const reconBankMap = () => ({});
     const recBankFor = () => '';
+    const giftIdOf = () => '';
     let _plaidBanksPromise = true;   // pretend the list is already loading/loaded
     const ensurePlaidBanks = async () => banks;
     ${extract('reconBankChoices')}

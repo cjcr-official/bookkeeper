@@ -206,6 +206,15 @@ test('recon_bank tag routes a record to one bank', ({ reconcileMatch }) => {
   eq(r.onBankOnly.length, 1, 'bankA line unmatched (its record belongs to bankB)');
 });
 
+test('an expense paid with a gift card needs no bank line', ({ reconcileMatch }) => {
+  sandbox.cache.expenses = [{ id: 'e1', date: '2026-06-15', amount: 0.71, vendor: 'Amazon' }, { id: 'e2', date: '2026-06-15', amount: 14.28, vendor: 'Amazon' }];
+  const s = () => stmt('2026-06', [{ date: '2026-06-15', amount: -0.71, description: 'PRIME' }], { bankKey: 'bankA' });
+  eq(reconcileMatch(s(), null).passed, false, 'untagged, it is missing from the bank');
+  sandbox.profile.recon_bank = { 'e:e2': 'gift:g1' };
+  const r = reconcileMatch(s(), null);
+  eq([r.passed, r.matched.length, r.inRecordsOnly.length], [true, 1, 0], 'tagged, the month balances');
+});
+
 // 5b. A bill created from a bank line (createBillFromTxn's row shape) must become a
 //     matchable candidate for that month — both one-time and recurring.
 for (const recurring of [false, true]) {

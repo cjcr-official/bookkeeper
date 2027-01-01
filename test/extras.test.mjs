@@ -148,5 +148,14 @@ await test('no yearly total is tied to the calendar year', () => {
     assert.ok(!/new Date\(\)\.getFullYear|now\.getFullYear/.test(extract(fn)) && /viewYear\(\)/.test(extract(fn)), fn + ' must use viewYear()');
 });
 
+await test('a gift card counts down by what was bought with it, and is never read as a bank', () => {
+  const cache = { store_credits: [{ id: 'g', merchant: 'Amazon', amount: 26.99 }], expenses: [{ id: '1', amount: 14.28 }, { id: '2', amount: '12.71' }, { id: '3', amount: 50 }] };
+  const tags = { 'e:1': 'gift:g', 'e:2': 'gift:g', 'e:3': 'bankA' };
+  const f = load(['giftIdOf', 'giftUses', 'giftLeft', 'cents', 'bankDisplayName'], { cache, recBankFor: fp => tags[fp] || '', bankLabels: () => ({}), bankInstitution: () => 'First Bank' });
+  assert.equal(f.giftLeft('g'), 0); assert.equal(f.giftLeft('g', '2'), 12.71, 'editing one leaves its own amount free');
+  assert.equal(f.giftIdOf('bankA'), ''); assert.equal(f.giftIdOf(null), '');
+  assert.equal(f.bankDisplayName('gift:g'), 'Gift card · Amazon'); assert.equal(f.bankDisplayName('bankA'), 'First Bank');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
