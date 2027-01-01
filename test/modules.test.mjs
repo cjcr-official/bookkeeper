@@ -98,7 +98,7 @@ function buildNotifSandbox(hidden, cache) {
     const effectiveStatus = i => i.status;
     const balanceDue = i => i.total || 0;
     const fmt = v => '$' + v;
-    const fmtDate = d => d;
+    const fmtDate = d => d, stDate = d => d;
     const fmtTime = t => t;
     ${extractConst('RECUR_KINDS')}
     ${extract('recurMeta')}
@@ -599,7 +599,7 @@ test('the trip link fields follow their own sections', () => {
   // own section, and the row only disappears entirely when BOTH are off.
   ok(/id="trip-client"/.test(src) && /data-module="invoicing"><label>Client/.test(src),
     'trip-client group is not gated on the invoicing module');
-  ok(/data-module="expenses"><label>Linked Expense/.test(src),
+  ok(/data-module="expenses"><label>Linked expense/.test(src),
     'trip-expense group is not gated on the expenses module');
   ok(/data-module-all="invoicing expenses"/.test(src),
     'the trip link row should hide only when both sections are off');

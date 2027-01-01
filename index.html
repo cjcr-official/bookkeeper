@@ -383,7 +383,6 @@ h1,h2,h3{font-weight:700;letter-spacing:-.3px}
 .topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:.7rem 1.5rem;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:1rem;position:sticky;top:0;z-index:400}
 .topbar-left{display:flex;align-items:center;gap:.75rem}
 .topbar-title{font-size:19px;font-weight:700;letter-spacing:-.3px;font-family:'Plus Jakarta Sans',sans-serif}
-.topbar-breadcrumb{font-size:11px;color:var(--text3);font-family:inherit}
 .topbar-right{display:flex;align-items:center;gap:.5rem}
 .content{padding:1.5rem;flex:1;width:100%;max-width:1200px;margin-inline:auto}
 /* Mobile brand mark in the topbar — taps through to the Business Profile page.
@@ -593,8 +592,6 @@ div.st-bank{cursor:default;border-color:transparent;background:transparent;paddi
 .exp-hero-label{font-size:13px;font-weight:500;color:var(--text3);font-family:inherit;margin-bottom:.5rem}
 .exp-hero-amt{display:block;font-weight:700;font-size:1.55rem;letter-spacing:-.5px;line-height:1;font-variant-numeric:tabular-nums;margin-bottom:.45rem}
 .exp-hero-sub{font-size:12px;color:var(--text3);font-family:inherit}
-.exp-clear{grid-column:1/-1;justify-self:end;margin-top:.1rem;background:none;border:none;padding:.25rem .15rem;color:var(--accent-text);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
-.exp-clear:hover{color:var(--accent)}
 
 /* ── STAT CARDS ── */
 .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
@@ -616,12 +613,6 @@ div.st-bank{cursor:default;border-color:transparent;background:transparent;paddi
 .ov-margin{font-size:12px;font-weight:600;padding:.25rem .55rem;border-radius:6px;background:var(--surface2);color:var(--text2);white-space:nowrap;display:flex;align-items:center;gap:4px}
 .ov-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-top:1.25rem;padding-top:1.15rem;border-top:1px solid var(--border)}
 .ov-item{display:flex;align-items:center;gap:.6rem;min-width:0}
-.ov-icon{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
-.ov-icon.green{background:var(--green-bg);color:var(--green)}
-.ov-icon.red{background:rgba(220,38,38,.13);color:var(--red)}
-.ov-icon.amber{background:var(--amber-bg);color:var(--amber)}
-.ov-icon.accent{background:var(--brand-bg);color:var(--brand)}
-.ov-icon.cyan{background:var(--cyan-bg);color:var(--cyan)}
 .ov-item-text{min-width:0}
 .ov-item-label{font-size:12px;font-weight:500;color:var(--text3);font-family:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap}
 .ov-item-value{font-size:18px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:3px}
@@ -631,7 +622,6 @@ div.st-bank{cursor:default;border-color:transparent;background:transparent;paddi
   .ov-hero-value{font-size:33px}
   .ov-grid{grid-template-columns:1fr 1fr;gap:.85rem 1rem;margin-top:1rem;padding-top:1rem}
   .ov-item-value{font-size:17px}
-  .ov-icon{width:32px;height:32px;font-size:17px}
 }
 
 /* ── CARDS ── */
@@ -732,7 +722,7 @@ textarea{resize:vertical;min-height:70px}
   .settings-nav-item{display:flex;align-items:center;gap:.9rem;width:100%;min-height:54px;padding:.6rem 1rem;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);font-family:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
   .settings-nav-item:last-child{border-bottom:none}
   .settings-nav-item i{font-size:20px;color:var(--text3);width:24px;text-align:center}
-  .settings-nav-item::after{content:'›';margin-left:auto;color:var(--text3);font-size:20px;font-weight:400}
+  .settings-nav-item::after{content:'';margin-left:auto;width:8px;height:8px;border:solid var(--text3);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-right:3px}
   .settings-panel .settings-section{display:none;max-width:640px;margin-inline:auto}
   #page-settings.sec-open .settings-nav{display:none}
   #page-settings.sec-open .settings-section.active{display:block}
@@ -892,7 +882,6 @@ body.modal-open .main{overflow:hidden}
 
   /* ── TOPBAR ── */
   .topbar{padding:.6rem 1rem;padding-top:calc(.6rem + env(safe-area-inset-top,0px));position:sticky;top:0;z-index:400}
-  .topbar-breadcrumb{display:none}
   .topbar-title{font-size:20px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
   /* Three actions + bell + gear only just fit: the gear was hanging off the edge on Expenses. */
   .topbar{gap:.4rem}
@@ -969,7 +958,7 @@ body.modal-open .main{overflow:hidden}
   .modal::before{
     content:'';display:block;width:36px;height:4px;
     background:var(--border2);border-radius:2px;
-    margin:.9rem auto .35rem;
+    margin:.55rem auto 0;
   }
   .modal-header{padding:.75rem 1.25rem}
   .modal-body{padding:1rem 1.25rem}
@@ -1013,27 +1002,6 @@ body.modal-open .main{overflow:hidden}
   /* ── SHARED COMPACT LIST CARDS ── */
   /* list containers shouldn't be a card on mobile — each row is its own card */
   .list-card{background:transparent;border:none;border-radius:0;overflow:visible}
-
-  /* ── CUSTOMER CARD (richer layout with action buttons) ── */
-  .cust-card{
-    background:var(--surface);border:1px solid var(--border);
-    border-radius:var(--radius-sm);padding:.85rem .9rem;margin-bottom:.6rem;
-    cursor:pointer;transition:background .12s;
-  }
-  .cust-card:active{background:var(--surface2)}
-  .cust-card-head{display:flex;align-items:flex-start;gap:.75rem;margin-bottom:.2rem}
-  .cust-name{font-size:15px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .cust-line{font-size:12.5px;color:var(--text2);margin-top:.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .cust-amount{font-size:17px;font-weight:700;color:var(--text);flex-shrink:0;white-space:nowrap}
-  .cust-amount-sub{font-size:11px;font-weight:500;color:var(--text3);text-align:right}
-  .cust-actions{display:flex;gap:1.35rem;margin-bottom:-.35rem}
-  .cust-btn{
-    display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:.3rem .1rem;
-    border:none;background:none;color:var(--accent);font-size:13px;font-weight:600;
-    font-family:inherit;cursor:pointer;text-decoration:none;white-space:nowrap;
-  }
-  .cust-btn i{font-size:17px;flex-shrink:0}
-  .cust-btn:active{opacity:.6}
 
   .m-card{
     background:var(--surface);border:1px solid var(--border);
@@ -1121,9 +1089,14 @@ td .btn.btn-sm.btn-danger:hover{background:var(--red-bg);color:var(--red)}
 .up-ico.late{background:var(--red-bg);color:var(--red)}
 .est-add{margin-bottom:.9rem;justify-content:center}
 .link-row{display:block;width:100%;padding:.8rem 1rem;background:none;border:none;color:var(--accent);font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;text-align:center}
-.exp-filters{margin-bottom:.9rem}
-.exp-filters>summary{display:inline-flex;align-items:center;gap:.4rem;list-style:none;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer;padding:.45rem .8rem;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface)}
-.exp-filters>summary::-webkit-details-marker{display:none}
+.list-tools{display:flex;gap:.5rem;margin-bottom:1rem}
+.list-tools .btn{flex-shrink:0;white-space:nowrap}
+.filter-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.7rem .6rem;padding:.9rem 1rem 1rem;margin:-.4rem 0 1rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.filter-panel[hidden]{display:none}
+.filter-panel .form-group{margin:0}
+.filter-panel .wide{grid-column:1/-1;justify-content:center}
+/* A filter that is narrowing the list says so even while its panel is closed. */
+.filter-btn.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-text)}
 .sec-title{font-size:15px;font-weight:700;letter-spacing:-.2px;color:var(--text)}
 /* The native file button can't be styled and says "Choose File / no file selected". The
    input stays in place (and focusable) behind a real button. */
@@ -1150,9 +1123,9 @@ td .btn.btn-sm.btn-danger:hover{background:var(--red-bg);color:var(--red)}
   /* A list is ONE card with hairlines between the rows, not a stack of floating cards.
      Grouped by adjacency, not by a wrapper, so a month label or a total dropped between
      rows simply starts a new group. */
-  .m-card,.cust-card{margin:0;border-radius:0;border-top-width:0}
-  .m-card:first-child,.cust-card:first-child,:not(.m-card)+.m-card{border-top-width:1px;border-top-left-radius:var(--radius-lg);border-top-right-radius:var(--radius-lg)}
-  .m-card:last-child,.cust-card:last-child,.m-card:has(+:not(.m-card)){border-bottom-left-radius:var(--radius-lg);border-bottom-right-radius:var(--radius-lg)}
+  .m-card{margin:0;border-radius:0;border-top-width:0}
+  .m-card:first-child,:not(.m-card)+.m-card{border-top-width:1px;border-top-left-radius:var(--radius-lg);border-top-right-radius:var(--radius-lg)}
+  .m-card:last-child,.m-card:has(+:not(.m-card)){border-bottom-left-radius:var(--radius-lg);border-bottom-right-radius:var(--radius-lg)}
 }
 /* ============================================================== */
 /* ── MOTION — state transitions only; entrances animate, exits stay instant.
@@ -1286,19 +1259,16 @@ td .btn.btn-sm.btn-danger:hover{background:var(--red-bg);color:var(--red)}
    Mobile keeps the plain stacked flow (block layout) untouched. */
 @media(min-width:1100px){
   /* .active keeps this ID rule from beating .page{display:none} on other pages. */
-  #page-dashboard.active{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);column-gap:1rem;align-items:stretch;
-    grid-template-areas:"hero hero" "quick quick" "g1 g1" "flow cat" "rep rep" "g2 g2" "up cal"}
-  #page-dashboard .overview{grid-area:hero}
-  #home-quick{grid-area:quick}
-  #dash-grp-exp{grid-area:g1}
-  #dash-grp-cal{grid-area:g2}
-  #dash-card-flow{grid-area:flow;display:flex;flex-direction:column}
+  #page-dashboard.active{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);column-gap:1rem;align-items:stretch}
+  #page-dashboard.active>*{grid-column:1/-1}
+  /* Two cards share a row only while both are open. A folded card beside a tall one left a
+     hole the height of the chart, so a folded one takes a full-width row like Reports. */
+  #page-dashboard.active:has(#dash-card-up:not(.collapsed):not([style*="display: none"])):has(#calendar-body:not([style*="display: none"]):not([style*="display:none"])) #dash-card-up{grid-column:1}
+  #page-dashboard.active:has(#dash-card-up:not(.collapsed):not([style*="display: none"])):has(#calendar-body:not([style*="display: none"]):not([style*="display:none"])) #dash-card-cal{grid-column:2;align-self:start}
+  #page-dashboard.active:has(#dash-card-flow:not(.collapsed):not([style*="display: none"])):has(#dash-card-cat:not(.collapsed):not([style*="display: none"])) #dash-card-flow{grid-column:1;display:flex;flex-direction:column}
+  #page-dashboard.active:has(#dash-card-flow:not(.collapsed):not([style*="display: none"])):has(#dash-card-cat:not(.collapsed):not([style*="display: none"])) #dash-card-cat{grid-column:2}
   /* center the chart in whatever height the row gives the card */
   #dash-card-flow .ac-wrap{flex:1;display:flex;flex-direction:column;justify-content:center}
-  #dash-card-cat{grid-area:cat}
-  #dash-card-up{grid-area:up}
-  #dash-card-cal{grid-area:cal;align-self:start}
-  #dash-card-reports{grid-area:rep}
   /* Not in the template areas (it's the everything-is-off fallback), so it would be
      auto-placed into a single column and read as a half-width orphan. */
   #dash-all-off{grid-column:1/-1}
@@ -1340,8 +1310,6 @@ td .btn.btn-sm.btn-danger:hover{background:var(--red-bg);color:var(--red)}
 .pc-date{font-size:15px;font-weight:700;letter-spacing:-.2px}
 .pc-need{font-family:inherit;font-weight:700;font-size:16px}
 .pc-need-sub{font-size:11px;color:var(--text3);font-family:inherit}
-.pc-status{margin-top:.35rem;font-size:11px;font-family:inherit;color:var(--text3)}
-.pc-card.is-done .pc-status{color:var(--green)}
 .pc-none{text-align:center;color:var(--text3);font-size:11px;padding:.9rem 0;font-family:inherit;}
 /* "What you were paid": borderless by intent, so the focus ring moves to the
    wrapper via :focus-within — a bare input with outline:none has none at all. */
@@ -1422,6 +1390,39 @@ tr.bulk-sel{background:var(--accent-bg)}
 .form-fold-body{display:none;padding:.15rem .75rem .85rem}
 .form-fold.open .form-fold-body{display:block}
 .form-fold-body>.form-group:last-child,.form-fold-body>.form-row:last-child{margin-bottom:0}
+/* v523 polish. */
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+.quick button span{white-space:nowrap}
+/* Home's figures: words and numbers only. Wraps to 2 + 3 on a phone, one line on a desktop,
+   and closes up by itself when a section is switched off. */
+.ov-grid{display:flex;flex-wrap:wrap;gap:1rem}
+.ov-item{flex:1 1 0}
+.ov-item[onclick]:active{opacity:.6}
+.notif-badge{top:0;right:0;box-shadow:0 0 0 2px var(--bg)}
+/* A select looks like the inputs beside it on every phone and browser. */
+select:not([multiple]){-webkit-appearance:none;appearance:none;padding-right:2rem;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23808a99' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .65rem center}
+.modal .form-group :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select){min-height:44px}
+td .btn.btn-sm{text-decoration:none}
+td .btn.btn-sm i{font-size:17px}
+@media(min-width:769px){.page .list-card td:last-child:has(.btn){text-align:right}}
+.bud-sched{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem 0;background:none;border:none;font-size:12.5px;text-align:left;cursor:pointer}
+.bud-sched span{color:var(--accent-text);font-weight:600}
+.pc-ok{color:var(--green);font-weight:600}
+.pc-need-sub,.bill-sub,.bill-amt-sub,.pc-eyebrow{font-size:12px}
+.pc-paylabel{font-size:13px;color:var(--text2)}
+.pc-payline .pc-payinput{background:transparent;min-height:36px;padding:.25rem 0}
+.search>input{min-height:44px}
+.form-fold,.pc-payline{background:transparent}
+.pc-payline{border-color:var(--border2)}
+@media(max-width:374px){.quick button span,.nav-item span{letter-spacing:-.35px}.quick button span{font-size:11px}.nav-item{padding-inline:0}}
+@media(max-width:768px){
+  #topbar-actions .btn{width:40px;min-width:40px;height:40px;min-height:40px;border-radius:var(--radius-sm)}
+  #topbar-actions .btn i{font-size:19px}
+  .ov-item{flex:1 1 28%}
+  .ov-item:nth-child(-n+2){flex-basis:44%}
+  .ov-item:nth-child(n+3) .ov-item-value{font-size:15px}
+  .modal-header{padding:.5rem 1.25rem .6rem}
+}
 </style>
 </head>
 <body>
@@ -1448,7 +1449,7 @@ tr.bulk-sel{background:var(--accent-bg)}
     <rect x="0" y="0" width="14" height="94" rx="14" fill="url(#up1)"/>
     <polyline points="30,48 42,60 64,34" fill="none" stroke="#06b6d4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
-  <div style="font-weight:800;font-size:26px;color:var(--text);margin-bottom:.5rem">Update Available</div>
+  <div style="font-weight:800;font-size:26px;color:var(--text);margin-bottom:.5rem">Update available</div>
   <div style="font-size:14px;color:var(--text2);max-width:320px;margin-bottom:.4rem">A new version of Bookkeeper is ready.</div>
   <div id="update-note" style="font-size:13px;color:var(--text3);max-width:320px;margin-bottom:1.75rem;font-family:inherit"></div>
   <button onclick="doUpdate()" id="update-btn" style="background:#3b82f6;color:#fff;border:none;padding:.85rem 2rem;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;box-shadow:0 4px 14px rgba(59,130,246,.35)">
@@ -1491,15 +1492,15 @@ tr.bulk-sel{background:var(--accent-bg)}
       </div>
     </div>
     <div class="auth-tabs">
-      <button class="auth-tab active" onclick="switchAuthTab('login',this)">Sign In</button>
-      <button class="auth-tab" id="auth-signup-tab" onclick="switchAuthTab('signup',this)">Create Account</button>
+      <button class="auth-tab active" onclick="switchAuthTab('login',this)">Sign in</button>
+      <button class="auth-tab" id="auth-signup-tab" onclick="switchAuthTab('signup',this)">Create account</button>
     </div>
     <div class="auth-error" id="auth-error"></div>
     <div class="auth-success" id="auth-success"></div>
     <form id="login-form" onsubmit="doLogin();return false">
       <div class="form-group"><label>Email</label><input id="login-email" type="email" name="username" autocomplete="username" placeholder="you@example.com"></div>
       <div class="form-group"><label>Password</label><input id="login-password" type="password" autocomplete="current-password" placeholder="••••••••"></div>
-      <button class="btn btn-primary btn-full" type="submit" id="login-btn"><i class="ti ti-login"></i> Sign In</button>
+      <button class="btn btn-primary btn-full" type="submit" id="login-btn"><i class="ti ti-login"></i> Sign in</button>
       <div style="text-align:center;margin-top:1rem"><button type="button" style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-family:inherit" onclick="doResetPassword()">Forgot password?</button></div>
       <div id="auth-private-note" style="display:none;text-align:center;font-size:11px;color:var(--text3);margin-top:1rem;line-height:1.5">This app is private — new accounts are by invitation only.</div>
     </form>
@@ -1518,7 +1519,7 @@ tr.bulk-sel{background:var(--accent-bg)}
         <div id="signup-pw-hint" style="display:none;font-size:11px;color:var(--text3);margin-top:.4rem;line-height:1.4">Save this password in your notes or password manager — you'll need it to sign in.</div>
       </div>
       <div class="form-group"><label>Name <span style="color:var(--text3);font-weight:400;font-size:11px">(your name or business)</span></label><input id="signup-company" type="text" autocomplete="organization" placeholder="Your name or business" disabled></div>
-      <button class="btn btn-primary btn-full" type="submit" id="signup-btn"><i class="ti ti-user-plus"></i> Create Account</button>
+      <button class="btn btn-primary btn-full" type="submit" id="signup-btn"><i class="ti ti-user-plus"></i> Create account</button>
     </form>
     <div id="mfa-login-form" style="display:none">
       <p style="font-size:13px;color:var(--text2);margin-bottom:1rem">Enter the 6-digit code from your authenticator app to finish signing in.</p>
@@ -1556,7 +1557,7 @@ tr.bulk-sel{background:var(--accent-bg)}
     </div>
     <div style="margin-top:auto" class="sidebar-bottom">
       <div class="nav-item" role="button" tabindex="0" onclick="showPage('settings',this)"><i class="ti ti-settings"></i> Settings</div>
-      <div class="nav-item" role="button" tabindex="0" onclick="doLogout()"><i class="ti ti-logout"></i> Sign Out</div>
+      <div class="nav-item" role="button" tabindex="0" onclick="doLogout()"><i class="ti ti-logout"></i> Sign out</div>
     </div>
   </nav>
 
@@ -1565,7 +1566,6 @@ tr.bulk-sel{background:var(--accent-bg)}
       <div class="topbar-left">
         <button id="topbar-brand" onclick="showPage('profile',null)" title="Profile" aria-label="Profile" style="display:none"><svg id="topbar-brand-svg" width="30" height="30" viewBox="0 0 92 94"><use href="#bk-logo"/></svg><img id="topbar-brand-img" alt="" style="display:none"></button>
         <div>
-          <div class="topbar-breadcrumb" style="visibility:hidden">Home → <span id="topbar-breadcrumb-page">Overview</span></div>
           <div class="topbar-title" id="page-title">Home</div>
         </div>
       </div>
@@ -1600,32 +1600,27 @@ tr.bulk-sel{background:var(--accent-bg)}
           </div>
           <div class="ov-grid">
             <div class="ov-item" data-module="invoicing">
-              <div class="ov-icon green"><i class="ti ti-trending-up"></i></div>
               <div class="ov-item-text"><div class="ov-item-label">Revenue</div><div class="ov-item-value green" id="stat-revenue">$0.00</div></div>
             </div>
             <div class="ov-item" data-module="expenses" onclick="showPage('expenses',null)" style="cursor:pointer" title="View your expenses">
-              <div class="ov-icon red"><i class="ti ti-trending-down"></i></div>
               <div class="ov-item-text"><div class="ov-item-label">Expenses</div><div class="ov-item-value red" id="stat-expenses">$0.00</div></div>
             </div>
             <div class="ov-item" data-module="invoicing" onclick="showPage('invoices',null)" style="cursor:pointer" title="View your invoices">
-              <div class="ov-icon amber"><i class="ti ti-hourglass-high"></i></div>
               <div class="ov-item-text"><div class="ov-item-label">Owed to you</div><div class="ov-item-value amber" id="stat-outstanding">$0.00</div></div>
             </div>
             <div class="ov-item" data-module="invoicing" onclick="openTaxModal()" style="cursor:pointer" title="Tap to set up your tax estimate">
-              <div class="ov-icon accent"><i class="ti ti-receipt-tax"></i></div>
-              <div class="ov-item-text"><div class="ov-item-label">Tax <span class="ov-badge" id="tax-rate-badge">…</span></div><div class="ov-item-value" id="tax-setaside" style="color:var(--brand)">—</div></div>
+              <div class="ov-item-text"><div class="ov-item-label">Tax <span class="ov-badge" id="tax-rate-badge">…</span></div><div class="ov-item-value" id="tax-setaside">—</div></div>
             </div>
             <div class="ov-item" id="dash-card-mileage" data-module="mileage" onclick="showPage('mileage',null)" style="cursor:pointer" title="View the mileage log">
-              <div class="ov-icon cyan"><i class="ti ti-car"></i></div>
-              <div class="ov-item-text"><div class="ov-item-label">Miles</div><div class="ov-item-value" id="stat-miles" style="color:var(--cyan)">0 mi</div></div>
+              <div class="ov-item-text"><div class="ov-item-label">Miles</div><div class="ov-item-value" id="stat-miles">0 mi</div></div>
             </div>
           </div>
         </div>
         <div class="quick" id="home-quick" data-module-all="invoicing expenses mileage jobs">
-          <button type="button" data-module="invoicing" aria-label="New invoice" onclick="openInvoiceModal()"><i class="ti ti-file-invoice"></i><span>Invoice</span></button>
-          <button type="button" data-module="expenses" aria-label="New expense" onclick="openExpenseModal()"><i class="ti ti-receipt"></i><span>Expense</span></button>
-          <button type="button" data-module="mileage" aria-label="Log trip" onclick="openTripModal()"><i class="ti ti-car"></i><span>Trip</span></button>
-          <button type="button" data-module="jobs" aria-label="New event" onclick="openJobModal()"><i class="ti ti-calendar-plus"></i><span>Event</span></button>
+          <button type="button" data-module="invoicing" aria-label="New invoice" onclick="openInvoiceModal()"><i class="ti ti-file-invoice"></i><span>Add invoice</span></button>
+          <button type="button" data-module="expenses" aria-label="New expense" onclick="openExpenseModal()"><i class="ti ti-receipt"></i><span>Add expense</span></button>
+          <button type="button" data-module="mileage" aria-label="Log trip" onclick="openTripModal()"><i class="ti ti-car"></i><span>Log trip</span></button>
+          <button type="button" data-module="jobs" aria-label="New event" onclick="openJobModal()"><i class="ti ti-calendar-plus"></i><span>Add event</span></button>
         </div>
         <!-- Upcoming + Calendar are shared surfaces: events come from Jobs, but the
              other chips come from Invoices, recurring items and budget bills.
@@ -1650,7 +1645,7 @@ tr.bulk-sel{background:var(--accent-bg)}
               <div style="display:flex;align-items:center;gap:.5rem;flex:1;justify-content:center">
                 <div id="cal-month-label" style="font-weight:700;font-size:15px;letter-spacing:-.2px"></div>
                 <button class="btn btn-sm" onclick="event.stopPropagation();calNavToday()" title="Jump to today"><i class="ti ti-target"></i> Today</button>
-                <button class="btn btn-sm btn-primary" data-module="jobs" onclick="event.stopPropagation();openJobModal()" title="New Event" aria-label="New event"><i class="ti ti-plus"></i></button>
+                <button class="btn btn-sm btn-primary" data-module="jobs" onclick="event.stopPropagation();openJobModal()" title="New event" aria-label="New event"><i class="ti ti-plus"></i></button>
               </div>
               <button class="btn btn-sm" onclick="event.stopPropagation();calNavMonth(1)" title="Next month"><i class="ti ti-chevron-right"></i></button>
             </div>
@@ -1721,7 +1716,7 @@ tr.bulk-sel{background:var(--accent-bg)}
           <div class="search"><i class="ti ti-search"></i>
             <input type="text" id="inv-search" placeholder="Search invoices" oninput="renderInvoices()">
           </div>
-          <button class="btn" id="inv-sort-btn" onclick="toggleInvSort()" title="Sort by invoice number" style="flex-shrink:0;white-space:nowrap"><i class="ti ti-sort-descending"></i><span style="margin-left:.3rem">#</span></button>
+          <button class="btn" id="inv-sort-btn" onclick="toggleInvSort()" title="Sort by invoice number" aria-label="Sort order" style="flex-shrink:0;white-space:nowrap"><i class="ti ti-sort-descending"></i><span>Newest</span></button>
         </div>
         <div class="card list-card"><div id="invoices-table"></div></div>
       </div>
@@ -1741,26 +1736,25 @@ tr.bulk-sel{background:var(--accent-bg)}
           <button type="button" id="exp-scope-all" onclick="setExpScope('all')">All time</button>
         </div>
         <div id="exp-summary" class="exp-hero"></div>
-        <div class="search" style="margin-bottom:.6rem"><i class="ti ti-search"></i>
+        <div class="list-tools">
+          <div class="search"><i class="ti ti-search"></i>
             <input type="text" id="exp-search" placeholder="Search expenses" oninput="renderExpenses()">
-        </div>
-        <!-- Account switcher: only shown for multi-bank users. Filters the list to the
-             expenses that clear through the chosen bank account (explicit "Paid from"
-             tag, else inferred from what it reconciled against). -->
-        <div id="exp-bank-filter-row" style="display:none;margin-bottom:.6rem">
-          <div class="form-group" style="margin:0"><label>Account</label>
-            <select id="exp-bank-filter" onchange="renderExpenses()"><option value="">All accounts</option></select>
           </div>
+          <button type="button" class="btn filter-btn" id="exp-filter-btn" aria-expanded="false" aria-controls="exp-filters" onclick="toggleFilters('exp')"><i class="ti ti-adjustments-horizontal"></i> <span>Filter</span></button>
         </div>
-        <details class="exp-filters">
-          <summary><i class="ti ti-adjustments-horizontal"></i> Filter</summary>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem;margin-top:.5rem">
-            <div class="form-group" style="margin:0;grid-column:1/-1"><label>Category</label><select id="exp-cat-filter" onchange="renderExpenses()"><option value="">All</option></select></div>
-            <div class="form-group" style="margin:0"><label>From</label><input id="exp-from" type="date" onchange="renderExpenses()"></div>
-            <div class="form-group" style="margin:0"><label>To</label><input id="exp-to" type="date" onchange="renderExpenses()"></div>
-            <button class="exp-clear" onclick="clearExpFilters()"><i class="ti ti-x" style="font-size:13px"></i>Clear filters</button>
+        <div class="filter-panel" id="exp-filters" hidden>
+          <!-- Bank account: only shown for multi-bank users. Filters the list to the
+               expenses that clear through the chosen account. -->
+          <div id="exp-bank-filter-row" style="display:none" class="wide">
+            <div class="form-group"><label>Bank account</label>
+              <select id="exp-bank-filter" onchange="renderExpenses()"><option value="">All accounts</option></select>
+            </div>
           </div>
-        </details>
+          <div class="form-group wide"><label>Category</label><select id="exp-cat-filter" onchange="renderExpenses()"><option value="">All</option></select></div>
+          <div class="form-group"><label>From</label><input id="exp-from" type="date" onchange="renderExpenses()"></div>
+          <div class="form-group"><label>To</label><input id="exp-to" type="date" onchange="renderExpenses()"></div>
+          <button type="button" class="btn wide" onclick="clearExpFilters()">Clear filters</button>
+        </div>
         <div class="card list-card"><div id="expenses-table"></div></div>
       </div>
 
@@ -1795,8 +1789,8 @@ tr.bulk-sel{background:var(--accent-bg)}
           <button class="settings-nav-item active" data-sec="appearance" onclick="showSettingsSection('appearance')"><i class="ti ti-palette"></i>Appearance</button>
           <button class="settings-nav-item" data-sec="sections" onclick="showSettingsSection('sections')"><i class="ti ti-layout-grid"></i>Sections</button>
           <button class="settings-nav-item" data-sec="notifications" data-module-all="invoicing expenses jobs" onclick="showSettingsSection('notifications')"><i class="ti ti-bell"></i>Notifications</button>
-          <button class="settings-nav-item" data-sec="invoice" data-module="invoicing" onclick="showSettingsSection('invoice')"><i class="ti ti-file-invoice"></i>Invoice Defaults</button>
-          <button class="settings-nav-item" data-sec="categories" data-module="expenses" onclick="showSettingsSection('categories')"><i class="ti ti-tags"></i>Expense Categories</button>
+          <button class="settings-nav-item" data-sec="invoice" data-module="invoicing" onclick="showSettingsSection('invoice')"><i class="ti ti-file-invoice"></i>Invoice defaults</button>
+          <button class="settings-nav-item" data-sec="categories" data-module="expenses" onclick="showSettingsSection('categories')"><i class="ti ti-tags"></i>Expense categories</button>
           <button class="settings-nav-item" data-sec="security" onclick="showSettingsSection('security')"><i class="ti ti-shield-lock"></i>Security</button>
           <button class="settings-nav-item" data-sec="backup" onclick="showSettingsSection('backup')"><i class="ti ti-database-export"></i>Backup</button>
           <button class="settings-nav-item" data-sec="account" onclick="showSettingsSection('account')"><i class="ti ti-user"></i>Account</button>
@@ -1873,7 +1867,7 @@ tr.bulk-sel{background:var(--accent-bg)}
              nav button and the panel are tagged: on desktop the panel is display-gated
              by .active, and clearing the inline style hands it straight back to that. -->
         <div class="card settings-section" data-sec="invoice" data-module="invoicing">
-          <div class="card-header"><h3>Invoice Defaults</h3></div>
+          <div class="card-header"><h3>Invoice defaults</h3></div>
           <div class="modal-body">
             <div class="form-row">
               <div class="form-group"><label>Payment terms (days)</label><input id="s-inv-due-days" type="number" min="0" step="1" placeholder="30"></div>
@@ -1890,7 +1884,7 @@ tr.bulk-sel{background:var(--accent-bg)}
           </div>
         </div>
         <div class="card settings-section" data-sec="categories" data-module="expenses">
-          <div class="card-header"><h3>Expense Categories</h3></div>
+          <div class="card-header"><h3>Expense categories</h3></div>
           <div class="modal-body">
             <div id="set-cat-list"></div>
             <div style="display:flex;gap:.5rem;margin-top:.6rem">
@@ -1946,7 +1940,7 @@ tr.bulk-sel{background:var(--accent-bg)}
           <div class="card-header"><h3>Account</h3></div>
           <div class="modal-body">
             <p style="font-size:13px;color:var(--text2);margin-bottom:1rem">Signed in as <strong id="user-email-display"></strong></p>
-            <button class="btn btn-danger" onclick="doLogout()"><i class="ti ti-logout"></i> Sign Out</button>
+            <button class="btn btn-danger" onclick="doLogout()"><i class="ti ti-logout"></i> Sign out</button>
             <div style="border-top:1px solid var(--border);margin:1.25rem 0 .75rem"></div>
             <button class="btn" style="color:var(--red);border-color:var(--red)" onclick="openDeleteAccount()"><i class="ti ti-trash"></i> Delete account</button>
             <div style="font-size:11px;color:var(--text3);margin-top:.6rem;line-height:1.5">Permanently deletes your login and all your data. This can't be undone.</div>
@@ -1955,7 +1949,7 @@ tr.bulk-sel{background:var(--accent-bg)}
         <div class="card settings-section" data-sec="legal">
           <div class="card-header"><h3>Legal</h3></div>
           <div class="modal-body">
-            <a class="btn" href="privacy.html" target="_blank" rel="noopener"><i class="ti ti-shield-lock"></i> Privacy Policy</a>
+            <a class="btn" href="privacy.html" target="_blank" rel="noopener"><i class="ti ti-shield-lock"></i> Privacy policy</a>
             <div style="font-size:11px;color:var(--text3);margin-top:.6rem;line-height:1.5">How your data is collected, used, stored, and protected.</div>
             <a class="btn" href="data-retention-policy.html" target="_blank" rel="noopener" style="margin-top:1rem"><i class="ti ti-clock-hour-4"></i> Data Retention &amp; Disposal Policy</a>
             <div style="font-size:11px;color:var(--text3);margin-top:.6rem;line-height:1.5">What data is kept, for how long, and how it's deleted.</div>
@@ -2010,7 +2004,7 @@ tr.bulk-sel{background:var(--accent-bg)}
                 </div>
               </div>
             </div>
-            <div class="settings-save-row"><button class="btn btn-primary" onclick="saveProfile()"><i class="ti ti-check"></i> Save Profile</button></div>
+            <div class="settings-save-row"><button class="btn btn-primary" onclick="saveProfile()"><i class="ti ti-check"></i> Save profile</button></div>
           </div>
         </div>
       </div>
@@ -2019,18 +2013,20 @@ tr.bulk-sel{background:var(--accent-bg)}
         <!-- GPS trip tracker: Start → drive → Finish prefills the Log Trip modal -->
         <div class="card" id="trip-tracker" style="margin-bottom:1rem"></div>
         <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
-          <div class="stat-card"><div class="stat-label">All Time</div><div class="stat-value" id="mi-total-miles">0</div><div class="stat-sub">miles</div></div>
-          <div class="stat-card"><div class="stat-label">This Month</div><div class="stat-value" id="mi-month-miles">0</div><div class="stat-sub">miles</div></div>
-          <div class="stat-card"><div class="stat-label">This Year</div><div class="stat-value" id="mi-year-miles">0</div><div class="stat-sub">miles</div></div>
+          <div class="stat-card"><div class="stat-label">This month</div><div class="stat-value" id="mi-month-miles">0</div><div class="stat-sub">miles</div></div>
+          <div class="stat-card"><div class="stat-label">This year</div><div class="stat-value" id="mi-year-miles">0</div><div class="stat-sub">miles</div></div>
+          <div class="stat-card"><div class="stat-label">All time</div><div class="stat-value" id="mi-total-miles">0</div><div class="stat-sub">miles</div></div>
         </div>
-        <div class="card">
-          <div class="card-header"><h3>Trip Log</h3></div>
-          <div style="display:flex;gap:.6rem;align-items:flex-end;padding:.75rem 1rem">
-            <div style="flex:1;min-width:0"><label style="display:block;font-size:11px;font-weight:700;color:var(--text3);margin-bottom:.25rem">From</label><input type="date" id="mi-from" onchange="renderMileage()" style="width:100%;padding:.4rem .5rem;font-size:12px"></div>
-            <div style="flex:1;min-width:0"><label style="display:block;font-size:11px;font-weight:700;color:var(--text3);margin-bottom:.25rem">To</label><input type="date" id="mi-to" onchange="renderMileage()" style="width:100%;padding:.4rem .5rem;font-size:12px"></div>
-          </div>
+        <div class="list-tools" style="align-items:center;margin-bottom:.6rem">
+          <div class="sec-title" style="flex:1">Trips</div>
+          <button type="button" class="btn filter-btn" id="mi-filter-btn" aria-expanded="false" aria-controls="mi-filters" onclick="toggleFilters('mi')"><i class="ti ti-adjustments-horizontal"></i> <span>Filter</span></button>
         </div>
-        <div id="mileage-table"></div>
+        <div class="filter-panel" id="mi-filters" style="margin-top:0" hidden>
+          <div class="form-group"><label>From</label><input type="date" id="mi-from" onchange="renderMileage()"></div>
+          <div class="form-group"><label>To</label><input type="date" id="mi-to" onchange="renderMileage()"></div>
+          <button type="button" class="btn wide" onclick="clearTripFilters()">Clear dates</button>
+        </div>
+        <div class="card list-card"><div id="mileage-table"></div></div>
       </div>
 
       <div id="page-budget" class="page">
@@ -2088,7 +2084,7 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- INVOICE MODAL -->
 <div class="modal-overlay" id="modal-invoice" data-keep-open>
   <div class="modal">
-    <div class="modal-header"><h2 id="inv-modal-title">New Invoice</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-invoice')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="inv-modal-title">New invoice</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-invoice')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="inv-id">
       <button type="button" class="btn btn-full" id="inv-convert-btn" style="display:none;margin-bottom:1rem" onclick="convertEstimateInForm()"><i class="ti ti-file-invoice"></i> Turn into an invoice</button>
@@ -2104,7 +2100,7 @@ tr.bulk-sel{background:var(--accent-bg)}
         <div class="form-group"><label id="inv-due-lbl">Due date</label><input id="inv-due" type="date"></div>
       </div>
       <div id="inv-lines-wrap" style="margin-bottom:1rem"></div>
-      <button class="btn btn-sm" onclick="addInvLine()"><i class="ti ti-plus"></i> Add Line</button>
+      <button class="btn btn-sm" onclick="addInvLine()"><i class="ti ti-plus"></i> Add line</button>
       <div style="font-size:11px;color:var(--text3);margin-top:.4rem">Leave a line's date blank to use the date above.</div>
 
       <!-- Customer expenses add to the total, so the fold sits ABOVE it — everything
@@ -2121,7 +2117,7 @@ tr.bulk-sel{background:var(--accent-bg)}
         <div class="form-fold-body">
           <div style="font-size:11px;color:var(--text3);margin-bottom:.6rem">Parts/items the customer reimburses. Added to the invoice and logged as reimbursed expenses (excluded from profit).</div>
           <div id="inv-exp-wrap"></div>
-          <button class="btn btn-sm" onclick="addInvExpense()"><i class="ti ti-plus"></i> Add Customer Expense</button>
+          <button class="btn btn-sm" onclick="addInvExpense()"><i class="ti ti-plus"></i> Add customer expense</button>
         </div>
       </div>
 
@@ -2146,10 +2142,10 @@ tr.bulk-sel{background:var(--accent-bg)}
           <div style="font-size:11px;color:var(--text3);margin:-.35rem 0 .6rem">Recording the full amount below marks it Paid.</div>
           <div class="form-row tight">
             <div class="form-group"><label>Method</label><select id="inv-pay-method" onchange="updateInvFolds()"><option value="">—</option><option>Check</option><option>Card</option><option>Bank Transfer</option><option>Zelle</option><option>Venmo</option><option>Cash</option><option>Other</option></select></div>
-            <div class="form-group"><label>Amount Paid</label><input id="inv-amount-paid" type="number" min="0" step="0.01" placeholder="0.00" oninput="updateInvFolds()"></div>
-            <div class="form-group"><label>Paid Date</label><input id="inv-paid-date" type="date"></div>
+            <div class="form-group"><label>Amount paid</label><input id="inv-amount-paid" type="number" min="0" step="0.01" placeholder="0.00" oninput="updateInvFolds()"></div>
+            <div class="form-group"><label>Paid date</label><input id="inv-paid-date" type="date"></div>
           </div>
-          <button class="btn btn-sm" type="button" onclick="markInvoicePaidFull()"><i class="ti ti-cash"></i> Mark Paid in Full</button>
+          <button class="btn btn-sm" type="button" onclick="markInvoicePaidFull()"><i class="ti ti-cash"></i> Mark paid in full</button>
           <div class="form-group" id="inv-recon-bank-group" style="display:none;margin-top:.6rem"><label>Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears)</span></label>
             <select id="inv-recon-bank"></select>
           </div>
@@ -2166,9 +2162,9 @@ tr.bulk-sel{background:var(--accent-bg)}
         <div class="form-fold-body">
           <div style="font-size:11px;color:var(--text3);margin-bottom:.6rem">Round trip = the customer's one-way miles × 2.</div>
           <div class="form-row tight">
-            <div class="form-group"><label>Trips Made</label><input id="inv-trips" type="number" inputmode="numeric" min="0" step="1" value="0" oninput="calcInvMiles()"></div>
-            <div class="form-group"><label>Per Trip</label><input id="inv-miles" type="number" readonly style="background:var(--bg2)" placeholder="—"></div>
-            <div class="form-group"><label>Total Miles</label><input id="inv-total-miles" type="text" readonly style="background:var(--bg2);font-weight:700"></div>
+            <div class="form-group"><label>Trips made</label><input id="inv-trips" type="number" inputmode="numeric" min="0" step="1" value="0" oninput="calcInvMiles()"></div>
+            <div class="form-group"><label>Per trip</label><input id="inv-miles" type="number" readonly style="background:var(--bg2)" placeholder="—"></div>
+            <div class="form-group"><label>Total miles</label><input id="inv-total-miles" type="text" readonly style="background:var(--bg2);font-weight:700"></div>
           </div>
         </div>
       </div>
@@ -2188,7 +2184,7 @@ tr.bulk-sel{background:var(--accent-bg)}
     <div class="modal-footer">
       <button class="btn btn-danger btn-ico" id="inv-delete-btn" style="display:none" aria-label="Delete invoice" title="Delete invoice" onclick="deleteFromForm('invoice')"><i class="ti ti-trash"></i></button>
       <button class="btn" onclick="closeModal('modal-invoice')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveInvoice()" id="save-inv-btn"><i class="ti ti-check"></i> Save Invoice</button>
+      <button class="btn btn-primary" onclick="saveInvoice()" id="save-inv-btn"><i class="ti ti-check"></i> Save invoice</button>
     </div>
   </div>
 </div>
@@ -2199,7 +2195,7 @@ tr.bulk-sel{background:var(--accent-bg)}
     <div class="modal-header"><h2 id="recur-title">Recurring</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-recurring')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <div id="recur-list"></div>
-      <button class="btn btn-primary btn-sm" style="margin-top:.5rem" onclick="openRecurEdit(recurManagerKind)"><i class="ti ti-plus"></i> <span id="recur-add-label">New Recurring</span></button>
+      <button class="btn btn-primary btn-sm" style="margin-top:.5rem" onclick="openRecurEdit(recurManagerKind)"><i class="ti ti-plus"></i> <span id="recur-add-label">New recurring</span></button>
     </div>
   </div>
 </div>
@@ -2207,14 +2203,14 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- RECURRING EDIT MODAL -->
 <div class="modal-overlay" id="modal-recur-edit">
   <div class="modal">
-    <div class="modal-header"><h2 id="recur-edit-title">New Recurring</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-recur-edit')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="recur-edit-title">New recurring</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-recur-edit')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="recur-id">
       <input type="hidden" id="recur-kind">
       <div class="form-group"><label>Label</label><input id="recur-label" type="text" placeholder="e.g. Monthly maintenance — Acme"></div>
       <div class="form-row">
         <div class="form-group"><label>Frequency</label><select id="recur-freq"><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div>
-        <div class="form-group"><label>Next Date</label><input id="recur-next" type="date"></div>
+        <div class="form-group"><label>Next date</label><input id="recur-next" type="date"></div>
       </div>
       <div id="recur-inv-fields">
         <div class="form-group"><label>Customer</label><select id="recur-inv-customer"><option value="">Select customer...</option></select></div>
@@ -2247,7 +2243,7 @@ tr.bulk-sel{background:var(--accent-bg)}
       <div id="recur-trip-fields">
         <div class="form-row">
           <div class="form-group"><label>Miles (per round trip)</label><input id="recur-trip-miles" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 24.5" oninput="calcRecurTripMiles()"></div>
-          <div class="form-group"><label>Round Trips</label><input id="recur-trip-count" type="number" min="1" step="1" value="1" oninput="calcRecurTripMiles()"></div>
+          <div class="form-group"><label>Round trips</label><input id="recur-trip-count" type="number" min="1" step="1" value="1" oninput="calcRecurTripMiles()"></div>
         </div>
         <!-- The total is a computed LINE, never a readonly <input> (v515). It used to
              be a boxed field styled exactly like the two editable ones above it —
@@ -2259,7 +2255,7 @@ tr.bulk-sel{background:var(--accent-bg)}
              allowing me to.") One typeable miles box, and nothing else that looks
              typeable. Don't put a readonly input back on a form. -->
         <div id="recur-trip-total" style="font-size:12.5px;color:var(--text2);margin:-.5rem 0 1.15rem"></div>
-        <div style="font-size:11px;color:var(--text3);margin:-.75rem 0 1rem">Repeats into your mileage log on its own, starting on the <b>Next Date</b> above.</div>
+        <div style="font-size:11px;color:var(--text3);margin:-.75rem 0 1rem">Repeats into your mileage log on its own, starting on the <b>Next date</b> above.</div>
         <div class="form-group"><label>Purpose</label><input id="recur-trip-purpose" type="text" placeholder="Defaults to the label above"></div>
         <!-- Same fold, same header, same rules as the Log Trip form: the one optional
              attachment lives here instead of above the miles you always type. It is
@@ -2292,12 +2288,12 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- CUSTOMER MODAL -->
 <div class="modal-overlay" id="modal-customer">
   <div class="modal">
-    <div class="modal-header"><h2 id="cust-title">New Customer</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-customer')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="cust-title">New customer</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-customer')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="cust-id">
       <div class="form-row">
-        <div class="form-group"><label>Company / Name</label><input id="cust-name" type="text" placeholder="Acme Corp"></div>
-        <div class="form-group"><label>Contact Name</label><input id="cust-contact" type="text"></div>
+        <div class="form-group"><label>Company or name</label><input id="cust-name" type="text" placeholder="Acme Corp"></div>
+        <div class="form-group"><label>Contact name</label><input id="cust-contact" type="text"></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>Email</label><input id="cust-email" type="email"></div>
@@ -2305,7 +2301,7 @@ tr.bulk-sel{background:var(--accent-bg)}
       </div>
       <div class="form-group"><label>Address</label><textarea id="cust-address" rows="2"></textarea></div>
       <!-- Per-customer mileage is only meaningful with the Mileage section on. -->
-      <div class="form-group" data-module="mileage"><label>One-Way Miles (from your base)</label>
+      <div class="form-group" data-module="mileage"><label>One-way miles (from your base)</label>
         <div style="display:flex;gap:.5rem;align-items:center">
           <input id="cust-miles" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 12.25" style="flex:1">
           <button class="btn btn-sm" type="button" onclick="openInMaps()" title="Open this address in Google Maps"><i class="ti ti-map"></i> Maps</button>
@@ -2323,7 +2319,7 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- TRIP MODAL -->
 <div class="modal-overlay" id="modal-trip">
   <div class="modal">
-    <div class="modal-header"><h2 id="trip-title">Log Trip</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-trip')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="trip-title">Log trip</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-trip')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="trip-id">
       <!-- The top of the form is the whole mileage log: when, how far, what for.
@@ -2334,11 +2330,11 @@ tr.bulk-sel{background:var(--accent-bg)}
       <div class="form-group"><label>Date</label><input id="trip-date" type="date"></div>
       <div class="form-row">
         <div class="form-group"><label>Miles (per round trip)</label><input id="trip-miles" type="number" min="0" step="0.01" inputmode="decimal" oninput="calcTripMiles()"></div>
-        <div class="form-group"><label>Round Trips</label><input id="trip-count" type="number" min="1" step="1" value="1" oninput="calcTripMiles()"></div>
+        <div class="form-group"><label>Round trips</label><input id="trip-count" type="number" min="1" step="1" value="1" oninput="calcTripMiles()"></div>
       </div>
       <!-- The running total is a computed LINE, never a readonly <input> (v515 fixed
            the same trap on the recurring form; the owner asked for these two to match).
-           A .form-row stacks on a phone, so a boxed "Total Miles" styled like the two
+           A .form-row stacks on a phone, so a boxed "Total miles" styled like the two
            editable boxes above it reads as a third one — the biggest, boldest, and the
            one labelled with the word closest to "mileage" — that silently refuses
            focus and shows no keyboard. One typeable miles box, and nothing else on the
@@ -2363,7 +2359,7 @@ tr.bulk-sel{background:var(--accent-bg)}
           <div style="font-size:11px;color:var(--text3);margin-bottom:.6rem">Attach this trip to a client, an expense or an invoice. Leave them empty for ordinary driving — a bank run needs none of them.</div>
           <div class="form-group" data-module="invoicing"><label>Client</label><select id="trip-client" onchange="onTripClientChange()"><option value="">— none —</option></select></div>
           <div id="trip-maps-link" style="font-size:12px;margin:-.35rem 0 .75rem"></div>
-          <div class="form-group" data-module="expenses"><label>Linked Expense</label><select id="trip-expense" onchange="updateTripFold()"><option value="">— none —</option></select></div>
+          <div class="form-group" data-module="expenses"><label>Linked expense</label><select id="trip-expense" onchange="updateTripFold()"><option value="">— none —</option></select></div>
           <div class="form-group" data-module="invoicing"><label>Invoice #</label><input id="trip-invoice" type="text" placeholder="optional" oninput="updateTripFold()"></div>
         </div>
       </div>
@@ -2383,7 +2379,7 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- STORE CREDIT (GIFT CARD) MODAL -->
 <div class="modal-overlay" id="modal-store-credit">
   <div class="modal">
-    <div class="modal-header"><h2 id="sc-title">Edit Gift Card Credit</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-store-credit')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="sc-title">Edit gift card credit</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-store-credit')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="sc-id">
       <div class="form-row">
@@ -2443,7 +2439,7 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- OWNER ACTIVITY MODAL -->
 <div class="modal-overlay" id="modal-owner-tx">
   <div class="modal">
-    <div class="modal-header"><h2 id="owner-tx-title">Log Owner Activity</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-owner-tx')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="owner-tx-title">Log owner activity</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-owner-tx')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="owner-tx-id">
       <div class="form-row">
@@ -2507,7 +2503,7 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- JOB MODAL -->
 <div class="modal-overlay" id="modal-job">
   <div class="modal">
-    <div class="modal-header"><h2 id="job-modal-title">New Event</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-job')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="job-modal-title">New event</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-job')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="job-id">
       <div class="form-group"><label>Title</label><input id="job-title-input" type="text" placeholder="e.g. On-site repair at Acme"></div>
@@ -2572,7 +2568,7 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- BILL MODAL (Budget) -->
 <div class="modal-overlay" id="modal-bill">
   <div class="modal" style="max-width:420px">
-    <div class="modal-header"><h2 id="bill-modal-title">Add Bill</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-bill')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="bill-modal-title">Add bill</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-bill')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="bill-id">
       <div class="form-group"><label for="bill-name">Bill name</label><input id="bill-name" type="text" placeholder="e.g. Electric, Rent, Car payment"></div>
@@ -2590,11 +2586,11 @@ tr.bulk-sel{background:var(--accent-bg)}
         <input id="bill-date" type="date">
         <div class="bud-hint" id="bill-date-hint"></div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label for="bill-amount">Amount</label><input id="bill-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateBillNet()" style="text-align:right"></div>
-        <div class="form-group"><label id="bill-reimb-label" for="bill-reimbursed">Reimbursed</label><input id="bill-reimbursed" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateBillNet()" style="text-align:right"></div>
+      <div class="form-row tight">
+        <div class="form-group"><label for="bill-amount">Amount</label><input id="bill-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateBillNet()"></div>
+        <div class="form-group"><label id="bill-reimb-label" for="bill-reimbursed">Reimbursed</label><input id="bill-reimbursed" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateBillNet()"></div>
       </div>
-      <div class="bud-hint" style="margin-top:-.4rem">Reimbursed = the part of the bill someone pays back (leave blank if none).</div>
+      <div class="bud-hint" style="margin-top:-.4rem">The part someone pays back to you, if any.</div>
       <div id="bill-net" style="font-size:12.5px;color:var(--text3);font-family:inherit;text-align:right;min-height:1em"></div>
       <div class="form-group" id="bill-recon-bank-group" style="display:none"><label for="bill-recon-bank">Bank account <span style="color:var(--text3);font-weight:400;font-size:11px">(where it clears)</span></label>
         <select id="bill-recon-bank"></select>
@@ -2612,7 +2608,7 @@ tr.bulk-sel{background:var(--accent-bg)}
 <!-- EXPENSE MODAL -->
 <div class="modal-overlay" id="modal-expense">
   <div class="modal">
-    <div class="modal-header"><h2 id="exp-title">New Expense</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-expense')"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h2 id="exp-title">New expense</h2><button class="btn btn-sm" aria-label="Close" onclick="closeModal('modal-expense')"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
       <input type="hidden" id="exp-id">
       <div class="form-row tight">
@@ -3147,7 +3143,7 @@ async function doLogin() {
   const btn = document.getElementById('login-btn');
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Signing in...';
   const {error} = await sb.auth.signInWithPassword({email, password});
-  btn.disabled = false; btn.innerHTML = '<i class="ti ti-login"></i> Sign In';
+  btn.disabled = false; btn.innerHTML = '<i class="ti ti-login"></i> Sign in';
   if (error) showAuthError(error.message);
 }
 
@@ -3183,7 +3179,7 @@ async function doSignup() {
     showAuthError('Could not reach the server. Check your connection and try again.');
     return;
   } finally {
-    btn.disabled = false; btn.innerHTML = '<i class="ti ti-user-plus"></i> Create Account';
+    btn.disabled = false; btn.innerHTML = '<i class="ti ti-user-plus"></i> Create account';
   }
   // Switch to the Sign In tab, carrying the email over so they just type the
   // password they just set (or saved) to log in. The Worker creates the login
@@ -3239,7 +3235,7 @@ function applyHashDeepLink() {
   applyShortcutLink();
 }
 
-// Android app-shortcuts (long-press the home-screen icon → "New Invoice") launch
+// Android app-shortcuts (long-press the home-screen icon → "New invoice") launch
 // the PWA at ./?go=<page>&new=1. Samsung's One UI also surfaces these on the
 // icon's pop-up menu. iOS has no equivalent, so this is simply never hit there.
 const SHORTCUT_NEW = { invoices: openInvoiceModal, expenses: openExpenseModal, mileage: openTripModal, customers: openCustomerModal };
@@ -3858,22 +3854,20 @@ function showPage(page, el, fromBack) {
   const titles = {dashboard:'Home',invoices:'Invoices',customers:'Customers',expenses:'Expenses',accounts:'Statements',mileage:'Mileage',budget:'Budget',settings:'Settings',profile:'Profile'};
   document.getElementById('page-title').textContent = titles[page]||page;
   updateTopbarLogo();
-  const bc = document.getElementById('topbar-breadcrumb-page');
-  if (bc) { bc.textContent = titles[page]||page; bc.parentElement.style.visibility = page==='dashboard' ? 'hidden' : ''; }   // "Home → Home" says nothing
   // aria-labels: the <span> labels are display:none on mobile, which drops them
   // from the accessibility tree — the label must live on the button itself.
   // .tb-sec buttons fold into the page menu on a phone (openPageMenu reads them from here).
   const more = `<button class="btn tb-more" aria-label="More actions" onclick="openPageMenu()"><i class="ti ti-dots-vertical"></i></button>`;
   const actions = {
-    invoices:`<button class="btn tb-sec" aria-label="Select invoices" onclick="bulkStart('invoices')"><i class="ti ti-checkbox"></i> <span>Select</span></button> <button class="btn tb-sec" aria-label="New estimate" onclick="openEstimateModal()"><i class="ti ti-file-text"></i> <span>Estimate</span></button> <button class="btn tb-sec" aria-label="Recurring invoices" onclick="openRecurringManager('invoice')"><i class="ti ti-repeat"></i> <span>Recurring</span></button> ${more} <button class="btn btn-primary" aria-label="New invoice" onclick="openInvoiceModal()"><i class="ti ti-plus"></i> <span>New Invoice</span></button>`,
-    customers:`<button class="btn btn-primary" aria-label="New customer" onclick="openCustomerModal()"><i class="ti ti-plus"></i> <span>New Customer</span></button>`,
-    expenses:`<button class="btn tb-sec" aria-label="Select expenses" onclick="bulkStart('expenses')"><i class="ti ti-checkbox"></i> <span>Select</span></button> <button class="btn tb-sec" aria-label="Recurring expenses" onclick="openRecurringManager('expense')"><i class="ti ti-repeat"></i> <span>Recurring</span></button> ${more} <button class="btn btn-primary" aria-label="New expense" onclick="openExpenseModal()"><i class="ti ti-plus"></i> <span>New Expense</span></button>`,
+    invoices:`<button class="btn tb-sec" aria-label="Select invoices" onclick="bulkStart('invoices')"><i class="ti ti-checkbox"></i> <span>Select</span></button> <button class="btn tb-sec" aria-label="New estimate" onclick="openEstimateModal()"><i class="ti ti-file-text"></i> <span>Estimate</span></button> <button class="btn tb-sec" aria-label="Recurring invoices" onclick="openRecurringManager('invoice')"><i class="ti ti-repeat"></i> <span>Recurring</span></button> ${more} <button class="btn btn-primary" aria-label="New invoice" onclick="openInvoiceModal()"><i class="ti ti-plus"></i> <span>New invoice</span></button>`,
+    customers:`<button class="btn btn-primary" aria-label="New customer" onclick="openCustomerModal()"><i class="ti ti-plus"></i> <span>New customer</span></button>`,
+    expenses:`<button class="btn tb-sec" aria-label="Select expenses" onclick="bulkStart('expenses')"><i class="ti ti-checkbox"></i> <span>Select</span></button> <button class="btn tb-sec" aria-label="Recurring expenses" onclick="openRecurringManager('expense')"><i class="ti ti-repeat"></i> <span>Recurring</span></button> ${more} <button class="btn btn-primary" aria-label="New expense" onclick="openExpenseModal()"><i class="ti ti-plus"></i> <span>New expense</span></button>`,
     // Rebuild rewrites mileage on every INVOICE (and recreates their trips), so it
     // only belongs here while Invoices is on — otherwise the Mileage tab offers a
     // destructive bulk write into a section the user switched off. Logging a trip
     // needs nothing but the Mileage section itself.
-    mileage:(isModuleHidden('invoicing')?'':`<button class="btn tb-sec" aria-label="Rebuild mileage on every invoice" onclick="rebuildAllMileage()" title="Rebuild mileage on every invoice from each customer's one-way miles × 2 × trips"><i class="ti ti-tool"></i> <span>Rebuild</span></button> `)+`<button class="btn tb-sec" aria-label="Recurring trips" onclick="openRecurringManager('trip')"><i class="ti ti-repeat"></i> <span>Recurring</span></button> ${more} <button class="btn btn-primary" aria-label="Log trip" onclick="openTripModal()"><i class="ti ti-plus"></i> <span>Log Trip</span></button>`,
-    budget:`<button class="btn tb-sec" aria-label="Pay schedule" onclick="openPayScheduleModal()"><i class="ti ti-calendar"></i> <span>Paydays</span></button> ${more} <button class="btn btn-primary" aria-label="Add bill" onclick="openBillModal(null)"><i class="ti ti-plus"></i> <span>Add Bill</span></button>`,
+    mileage:(isModuleHidden('invoicing')?'':`<button class="btn tb-sec" aria-label="Rebuild mileage on every invoice" onclick="rebuildAllMileage()" title="Rebuild mileage on every invoice from each customer's one-way miles × 2 × trips"><i class="ti ti-tool"></i> <span>Rebuild</span></button> `)+`<button class="btn tb-sec" aria-label="Recurring trips" onclick="openRecurringManager('trip')"><i class="ti ti-repeat"></i> <span>Recurring</span></button> ${more} <button class="btn btn-primary" aria-label="Log trip" onclick="openTripModal()"><i class="ti ti-plus"></i> <span>Log trip</span></button>`,
+    budget:`<button class="btn tb-sec" aria-label="Pay schedule" onclick="openPayScheduleModal()"><i class="ti ti-calendar"></i> <span>Paydays</span></button> ${more} <button class="btn btn-primary" aria-label="Add bill" onclick="openBillModal(null)"><i class="ti ti-plus"></i> <span>Add bill</span></button>`,
   };
   document.getElementById('topbar-actions').innerHTML = actions[page]||'';
   refreshNotifBadge();
@@ -3982,7 +3976,7 @@ function renderDashboard() {
   const me = document.getElementById('ov-margin');
   if (me) {
     const margin = revenue>0 ? Math.round(profit/revenue*100) : null;
-    if (margin!=null) { me.innerHTML = `<i class="ti ti-percentage" style="font-size:13px"></i>${margin}% margin`; me.style.display=''; }
+    if (margin!=null) { me.innerHTML = `${margin}% margin`; me.style.display=''; }
     else me.style.display='none';
   }
   document.getElementById('stat-outstanding').textContent = fmt(outstanding);
@@ -4032,7 +4026,8 @@ function fmtAxis(v){
   return '$' + v.toLocaleString();
 }
 // Smooth (Catmull-Rom → cubic bezier) path through [x,y] points — the flowing
-// Origin-style curve. Tension kept gentle so lines don't overshoot the data.
+// curve. Each control point is held between its two values, so the line never dips below
+// $0 or rises past a month that didn't happen.
 function smoothLine(pts){
   if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : '';
   let d = `M${pts[0][0]},${pts[0][1]}`;
@@ -4040,7 +4035,8 @@ function smoothLine(pts){
     const p0=pts[i-1]||pts[i], p1=pts[i], p2=pts[i+1], p3=pts[i+2]||p2;
     const c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6;
     const c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
-    d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2[0]},${p2[1]}`;
+    const lo=Math.min(p1[1],p2[1]), hi=Math.max(p1[1],p2[1]), hold=v=>Math.max(lo,Math.min(hi,v));
+    d += ` C${c1x},${hold(c1y)} ${c2x},${hold(c2y)} ${p2[0]},${p2[1]}`;
   }
   return d;
 }
@@ -4093,7 +4089,7 @@ function drawCashFlow(){
   host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Six-month income versus expenses">
     <defs>
       <linearGradient id="incGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--green)" stop-opacity=".38"/>
+        <stop offset="0%" stop-color="var(--green)" stop-opacity=".22"/>
         <stop offset="100%" stop-color="var(--green)" stop-opacity="0"/>
       </linearGradient>
     </defs>
@@ -4211,7 +4207,7 @@ function renderCategoryBreakdown(){
     </svg>
     <div class="donut-center">
       <div class="donut-total">${fmt(total)}</div>
-      <div class="donut-cap">${_catPeriod==='year'?'This Year':'This Month'}</div>
+      <div class="donut-cap">${_catPeriod==='year'?'This year':'This month'}</div>
     </div>
   </div>`;
 
@@ -4293,7 +4289,7 @@ function paintTaxCard() {
   const live = liveTaxFor(s);
   const badge = document.getElementById('tax-rate-badge');
   if (live) { el.textContent = fmt(live.total); if (badge) badge.textContent = Math.round(live.rate*100)+'%'; }
-  else { el.textContent = '—'; if (badge) badge.textContent = (_taxFailedKey===taxKey(_taxProfit,s)) ? 'tap to retry' : '…'; }
+  else { el.textContent = '—'; if (badge) badge.textContent = (_taxFailedKey===taxKey(_taxProfit,s)) ? 'retry' : '…'; }
 }
 function renderTaxCard(profit) {
   _taxProfit = profit;
@@ -4503,12 +4499,12 @@ function buildNotifications() {
     if (i.due < t) {
       out.push({ id:'inv-od-'+i.id, date:i.due, tone:'red', icon:'ti-file-invoice',
         title:'Invoice #'+(i.number||'')+' is overdue',
-        body:who+' · '+fmt(bal)+' · was due '+fmtDate(i.due),
+        body:who+' · '+fmt(bal)+' · was due '+stDate(i.due),
         target:{action:'invoice', ref:i.id} });
     } else if (i.due <= soon) {
       out.push({ id:'inv-due-'+i.id+'-'+i.due, date:i.due, tone:'accent', icon:'ti-file-invoice',
         title:'Invoice #'+(i.number||'')+(i.due===t?' is due today':' due soon'),
-        body:who+' · '+fmt(bal)+(i.due===t?'':' · '+fmtDate(i.due)),
+        body:who+' · '+fmt(bal)+(i.due===t?'':' · '+stDate(i.due)),
         target:{action:'invoice', ref:i.id} });
     }
   });
@@ -4519,11 +4515,11 @@ function buildNotifications() {
     if (j.date < t) {
       out.push({ id:'job-late-'+j.id+'-'+j.date, date:j.date, tone:'red', icon:'ti-calendar-event',
         title:'Missed event: '+(j.title||'Event'),
-        body:(cust?cust+' · ':'')+'was '+fmtDate(j.date),
+        body:(cust?cust+' · ':'')+'was '+stDate(j.date),
         target:{action:'job', ref:j.id} });
     } else if (j.date <= soon) {
       out.push({ id:'job-'+j.id+'-'+j.date, date:j.date, tone:'accent', icon:'ti-calendar-event',
-        title:(j.title||'Event')+(j.date===t?' today'+at:' '+fmtDate(j.date)+at),
+        title:(j.title||'Event')+(j.date===t?' today'+at:' '+stDate(j.date)+at),
         body:cust||'Scheduled event',
         target:{action:'job', ref:j.id} });
     }
@@ -4536,7 +4532,7 @@ function buildNotifications() {
     const who = r.kind==='invoice' ? cust : r.kind==='trip' ? (cust || d.purpose || '') : (d.vendor||'');
     const detail = recurDetail(r.kind, d);
     out.push({ id:'rec-'+r.id+'-'+r.next_date, date:r.next_date, tone:'accent', icon:r.kind==='trip'?'ti-car':'ti-repeat',
-      title:recurMeta(r.kind).type+(r.next_date<=t?' due':' due '+fmtDate(r.next_date)),
+      title:recurMeta(r.kind).type+(r.next_date<=t?' due':' due '+stDate(r.next_date)),
       body:(r.label||who||'—')+(detail?' · '+detail:''),
       target:{action:'recurring', ref:r.kind} });
   });
@@ -4662,12 +4658,7 @@ function initNotifications() {
 // Jump to Invoices tab, reset filter to All, prefill search with the given query.
 function gotoInvoicesSearch(query) {
   invFilter = 'all';
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  document.getElementById('page-invoices').classList.add('active');
-  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
-  const navInv = Array.from(document.querySelectorAll('.nav-item')).find(n=>/invoices/i.test(n.textContent));
-  if (navInv) navInv.classList.add('active');
-  document.getElementById('page-title').textContent = 'Invoices';
+  showPage('invoices', null);   // the whole switch: title, top bar buttons, tab and Back
   const tabs = document.querySelectorAll('#page-invoices .tab');
   tabs.forEach(t=>t.classList.remove('active'));
   if (tabs[0]) tabs[0].classList.add('active');
@@ -4682,6 +4673,7 @@ function updateInvSortBtn() {
   const btn = document.getElementById('inv-sort-btn'); if (!btn) return;
   const asc = invSortDir==='asc';
   btn.querySelector('i').className = 'ti ti-sort-' + (asc?'ascending':'descending');
+  btn.querySelector('span').textContent = asc ? 'Oldest' : 'Newest';
   btn.title = 'Invoice # ' + (asc?'ascending (low → high)':'descending (high → low)');
 }
 
@@ -4714,7 +4706,7 @@ function renderInvoices() {
         ${bulk?bulkCheckHTML(i.id):''}
         <div class="m-card-main">
           <div class="m-card-title">${esc(i.customer_name||'No customer')}</div>
-          <div class="m-card-meta">#${esc(i.number)} · ${ests?'Valid to':'Due'} ${fmtDate(i.due)}</div>
+          <div class="m-card-meta">#${esc(i.number)} · ${ests?'Valid to':'Due'} ${stDate(i.due)}</div>
           ${(balanceDue(i)>0&&parseFloat(i.amount_paid||0)>0)?`<div class="m-card-meta">Owes ${fmt(balanceDue(i))}</div>`:''}
         </div>
         <div class="m-card-right">
@@ -4724,7 +4716,7 @@ function renderInvoices() {
         ${bulk?'':`<div class="m-card-actions"><button class="btn btn-sm" aria-label="View or print invoice" onclick="event.stopPropagation();viewInvoice('${i.id}')" title="View / Print"><i class="ti ti-eye"></i></button></div>`}
       </div>`).join('');
   } else {
-    el.innerHTML = addEst + `<table><thead><tr>${bulk?'<th class="bulk-td"></th>':''}<th>${ests?'Estimate':'Invoice'} #</th><th>Customer</th><th>Date</th><th>${ests?'Valid to':'Due'}</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>${list.map(i=>`<tr class="${bulk&&_bulkSel.has(i.id)?'bulk-sel':''}">${bulk?`<td class="bulk-td" onclick="bulkToggle('${i.id}')">${bulkCheckHTML(i.id)}</td>`:''}<td><span style="font-family:inherit;font-size:12px;cursor:pointer;color:var(--accent)" onclick="${bulk?`bulkToggle('${i.id}')`:`editInvoice('${i.id}')`}">${esc(i.number)}</span></td><td>${esc(i.customer_name||'—')}</td><td>${fmtDate(i.date)}</td><td>${fmtDate(i.due)}</td><td style="font-weight:500">${fmt(i.total)}${(balanceDue(i)>0&&parseFloat(i.amount_paid||0)>0)?`<div style="font-size:11px;color:var(--text3)">Owes ${fmt(balanceDue(i))}</div>`:''}</td><td>${badge(i)}</td><td style="white-space:nowrap"><button class="btn btn-sm" style="margin-right:4px" onclick="viewInvoice('${i.id}')" title="View / Print"><i class="ti ti-eye"></i></button><button class="btn btn-sm" style="margin-right:4px" onclick="editInvoice('${i.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteInvoice('${i.id}')"><i class="ti ti-trash"></i></button></td></tr>`).join('')}</tbody></table>`;
+    el.innerHTML = addEst + `<table><thead><tr>${bulk?'<th class="bulk-td"></th>':''}<th>${ests?'Estimate':'Invoice'} #</th><th>Customer</th><th>Date</th><th>${ests?'Valid to':'Due'}</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody>${list.map(i=>`<tr class="${bulk&&_bulkSel.has(i.id)?'bulk-sel':''}">${bulk?`<td class="bulk-td" onclick="bulkToggle('${i.id}')">${bulkCheckHTML(i.id)}</td>`:''}<td><span style="font-weight:600;cursor:pointer;color:var(--accent)" onclick="${bulk?`bulkToggle('${i.id}')`:`editInvoice('${i.id}')`}">${esc(i.number)}</span></td><td>${esc(i.customer_name||'—')}</td><td>${stDate(i.date)}</td><td>${stDate(i.due)}</td><td class="num" style="font-weight:600">${fmt(i.total)}${(balanceDue(i)>0&&parseFloat(i.amount_paid||0)>0)?`<div style="font-size:11px;color:var(--text3)">Owes ${fmt(balanceDue(i))}</div>`:''}</td><td>${badge(i)}</td><td style="white-space:nowrap"><button class="btn btn-sm" style="margin-right:4px" onclick="viewInvoice('${i.id}')" title="View / Print"><i class="ti ti-eye"></i></button><button class="btn btn-sm" style="margin-right:4px" onclick="editInvoice('${i.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteInvoice('${i.id}')"><i class="ti ti-trash"></i></button></td></tr>`).join('')}</tbody></table>`;
   }
 }
 
@@ -4853,7 +4845,7 @@ function nextEstimateNumber() {
 function openEstimateModal() {
   openInvoiceModal();
   setEstimateForm(true);
-  document.getElementById('inv-modal-title').textContent = 'New Estimate';
+  document.getElementById('inv-modal-title').textContent = 'New estimate';
   document.getElementById('inv-number').value = nextEstimateNumber();
   const d = new Date(); d.setDate(d.getDate()+30);
   document.getElementById('inv-due').value = ymd(d);
@@ -4865,7 +4857,7 @@ function openEstimateModal() {
 // leaves the estimate as it was.
 function convertEstimateInForm() {
   setEstimateForm(false);
-  document.getElementById('inv-modal-title').textContent = 'New Invoice';
+  document.getElementById('inv-modal-title').textContent = 'New invoice';
   document.getElementById('inv-number').value = nextInvoiceNumber();
   document.getElementById('inv-date').value = today();
   document.getElementById('inv-due').value = invDefaultDue();
@@ -4887,7 +4879,7 @@ function openInvoiceModal(inv) {
   document.getElementById('inv-tax-pct').textContent = profile.tax||0;
   document.getElementById('inv-tax-row').style.display = parseFloat(profile.tax||0) ? 'flex' : 'none';   // the PDF skips a zero tax line too
   if (inv) {
-    document.getElementById('inv-modal-title').textContent = 'Edit Invoice';
+    document.getElementById('inv-modal-title').textContent = 'Edit invoice';
     document.getElementById('inv-id').value = inv.id;
     sel.value = inv.customer_id||'';
     if (removedClientName(inv, 'customer_name')) { sel.options[0].textContent = inv.customer_name + ' (deleted customer)'; sel.value = ''; }
@@ -4910,7 +4902,7 @@ function openInvoiceModal(inv) {
     // date and it still follows. Only a date that genuinely differs is shown as set.
     editingInvExpenses = (cache.expenses||[]).filter(e=>e.invoice_id===inv.id).map(e=>({id:e.id,vendor:e.vendor||'',amount:parseFloat(e.amount||0),category:e.category||'Other',date:(e.date&&e.date!==inv.date)?e.date:''}));
   } else {
-    document.getElementById('inv-modal-title').textContent = 'New Invoice';
+    document.getElementById('inv-modal-title').textContent = 'New invoice';
     document.getElementById('inv-id').value = '';
     document.getElementById('inv-number').value = nextInvoiceNumber();
     document.getElementById('inv-date').value = today();
@@ -4946,7 +4938,7 @@ function openInvoiceModal(inv) {
   updateInvFolds();
   document.getElementById('inv-delete-btn').style.display = inv ? '' : 'none';
   setEstimateForm(!!inv && isEstimate(inv));
-  if (editingEstimate) document.getElementById('inv-modal-title').textContent = 'Edit Estimate';
+  if (editingEstimate) document.getElementById('inv-modal-title').textContent = 'Edit estimate';
   openModal('modal-invoice');
 }
 
@@ -4972,7 +4964,7 @@ function renderInvLines() {
   if (isMobile) {
     // stacked card layout — description on top, qty/rate/amount in a row
     wrap.innerHTML = editingInvLines.map((l,i)=>`
-      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.65rem .7rem;margin-bottom:.5rem">
+      <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.65rem .7rem;margin-bottom:.5rem">
         <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem">
           <input type="text" value="${escHtml(l.desc||'')}" oninput="editingInvLines[${i}].desc=this.value" style="flex:1;font-size:13.5px;padding:.4rem .55rem" placeholder="Service or item...">
           <button onclick="removeInvLine(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:18px;flex-shrink:0;padding:.2rem"><i class="ti ti-x"></i></button>
@@ -5128,7 +5120,7 @@ async function saveInvoice() {
   // Save again retries those rows instead of creating a second invoice.
   if (unsaved) {
     document.getElementById('inv-id').value = invId;
-    document.getElementById('inv-modal-title').textContent = 'Edit Invoice';
+    document.getElementById('inv-modal-title').textContent = 'Edit invoice';
     renderInvoices();
     showToast("Invoice saved, but its customer expenses or mileage didn't all save. Tap Save Invoice to try again.",'error');
     return;
@@ -5717,33 +5709,36 @@ function renderCustomers() {
   if (!list.length) { el.innerHTML = `<div class="empty"><i class="ti ti-search"></i><p>No customers match "${escHtml(q)}"</p></div>`; return; }
   const esc = escHtml;
   if (window.innerWidth <= 768) {
-    el.innerHTML = list.map(c=>{
-      const phoneHref = (c.phone||'').replace(/[^\d+]/g,'');
-      return '<div class="cust-card" onclick="editCustomer(\'' + c.id + '\')">' +
-        '<div class="cust-card-head">' +
-          '<div style="min-width:0;flex:1">' +
-            '<div class="cust-name">' + esc(c.name) + '</div>' +
-            (c.contact ? '<div class="cust-line">' + esc(c.contact) + '</div>' : '') +
-            (c.phone ? '<div class="cust-line">' + esc(fmtPhone(c.phone)) + '</div>' : '') +
-          '</div>' +
-          '<div class="cust-amount">' + fmt(totalOf(c)) + '<div class="cust-amount-sub">invoiced</div></div>' +
-        '</div>' +
-        '<div class="cust-actions" onclick="event.stopPropagation()">' +
-          (c.phone ? '<a class="cust-btn cust-btn-call" href="tel:' + esc(phoneHref) + '"><i class="ti ti-phone"></i><span>Call</span></a>' : '') +
-          (c.email ? '<a class="cust-btn cust-btn-email" href="mailto:' + esc(c.email) + '"><i class="ti ti-mail"></i><span>Email</span></a>' : '') +
-          (c.address ? '<a class="cust-btn cust-btn-map" href="https://maps.apple.com/?q=' + encodeURIComponent(cleanAddr(c.address)) + '" target="_blank" rel="noopener"><i class="ti ti-map-pin"></i><span>Map</span></a>' : '') +
-          '<button class="cust-btn" data-q="' + esc(c.name||'') + '" onclick="gotoInvoicesSearch(this.dataset.q)"><i class="ti ti-file-invoice"></i><span>Invoices</span></button>' +
-        '</div>' +
-      '</div>';
-    }).join('');
+    el.innerHTML = list.map(c=>`
+      <div class="m-card" onclick="editCustomer('${c.id}')">
+        <div class="m-card-main">
+          <div class="m-card-title">${esc(c.name)}</div>
+          <div class="m-card-meta">${[c.contact, c.phone&&fmtPhone(c.phone)].filter(Boolean).map(esc).join(' · ')||'No phone number'}</div>
+        </div>
+        <div class="m-card-right"><div class="m-card-amount">${fmt(totalOf(c))}</div><div class="m-card-meta">invoiced</div></div>
+        <div class="m-card-actions"><button class="btn btn-sm" aria-label="Call, email or map ${esc(c.name)}" onclick="event.stopPropagation();openCustomerMenu('${c.id}')"><i class="ti ti-dots-vertical"></i></button></div>
+      </div>`).join('');
   } else {
-    el.innerHTML = `<table><thead><tr><th>Company / Name</th><th>Contact</th><th>Email</th><th>Phone</th><th>Total Invoiced</th><th></th></tr></thead><tbody>${list.map(c=>`<tr><td style="font-weight:500">${esc(c.name)}</td><td>${esc(c.contact||'—')}</td><td style="color:var(--accent)">${esc(c.email||'—')}</td><td style="font-family:inherit">${c.phone?esc(fmtPhone(c.phone)):'—'}</td><td>${fmt(totalOf(c))}</td><td style="white-space:nowrap">${c.phone?`<a class="btn btn-sm" style="margin-right:4px" href="tel:${esc((c.phone||'').replace(/[^\d+]/g,''))}" title="Call"><i class="ti ti-phone"></i></a>`:''}${c.email?`<a class="btn btn-sm" style="margin-right:4px" href="mailto:${esc(c.email)}" title="Email"><i class="ti ti-mail"></i></a>`:''}${c.address?`<a class="btn btn-sm" style="margin-right:4px" href="https://maps.apple.com/?q=${encodeURIComponent(cleanAddr(c.address))}" target="_blank" rel="noopener" title="Open in Maps"><i class="ti ti-map-pin"></i></a>`:''}<button class="btn btn-sm" style="margin-right:4px" data-q="${esc(c.name||'')}" onclick="gotoInvoicesSearch(this.dataset.q)" title="View invoices"><i class="ti ti-file-invoice"></i></button><button class="btn btn-sm" style="margin-right:4px" onclick="editCustomer('${c.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteCustomer('${c.id}')"><i class="ti ti-trash"></i></button></td></tr>`).join('')}</tbody></table>`;
+    el.innerHTML = `<table><thead><tr><th>Company or name</th><th>Contact</th><th>Email</th><th>Phone</th><th class="num">Total invoiced</th><th></th></tr></thead><tbody>${list.map(c=>`<tr><td style="font-weight:500">${esc(c.name)}</td><td>${esc(c.contact||'—')}</td><td style="color:var(--accent)">${esc(c.email||'—')}</td><td style="font-family:inherit">${c.phone?esc(fmtPhone(c.phone)):'—'}</td><td class="num" style="font-weight:600">${fmt(totalOf(c))}</td><td style="white-space:nowrap">${c.phone?`<a class="btn btn-sm" style="margin-right:4px" href="tel:${esc((c.phone||'').replace(/[^\d+]/g,''))}" title="Call"><i class="ti ti-phone"></i></a>`:''}${c.email?`<a class="btn btn-sm" style="margin-right:4px" href="mailto:${esc(c.email)}" title="Email"><i class="ti ti-mail"></i></a>`:''}${c.address?`<a class="btn btn-sm" style="margin-right:4px" href="https://maps.apple.com/?q=${encodeURIComponent(cleanAddr(c.address))}" target="_blank" rel="noopener" title="Open in Maps"><i class="ti ti-map-pin"></i></a>`:''}<button class="btn btn-sm" style="margin-right:4px" data-q="${esc(c.name||'')}" onclick="gotoInvoicesSearch(this.dataset.q)" title="View invoices"><i class="ti ti-file-invoice"></i></button><button class="btn btn-sm" style="margin-right:4px" onclick="editCustomer('${c.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteCustomer('${c.id}')"><i class="ti ti-trash"></i></button></td></tr>`).join('')}</tbody></table>`;
   }
+}
+
+// Ways to reach a customer, from the ⋮ on their row. They were four buttons on every row.
+function openCustomerMenu(id) {
+  const c = cache.customers.find(x=>x.id===id); if (!c) return;
+  const go = href => { window.location.href = href; };
+  openSheet(c.name, [
+    c.phone && { icon:'ti-phone', label:'Call', sub:fmtPhone(c.phone), run:()=>go('tel:'+c.phone.replace(/[^\d+]/g,'')) },
+    c.email && { icon:'ti-mail', label:'Email', sub:c.email, run:()=>go('mailto:'+c.email) },
+    c.address && { icon:'ti-map-pin', label:'Map', sub:cleanAddr(c.address), run:()=>window.open('https://maps.apple.com/?q='+encodeURIComponent(cleanAddr(c.address)),'_blank','noopener') },
+    isModuleHidden('invoicing') ? null : { icon:'ti-file-invoice', label:'Their invoices', run:()=>gotoInvoicesSearch(c.name||'') },
+    { icon:'ti-edit', label:'Edit details', run:()=>editCustomer(id) },
+  ]);
 }
 
 function openCustomerModal(c) {
   c = c || {};
-  document.getElementById('cust-title').textContent = c.id?'Edit Customer':'New Customer';
+  document.getElementById('cust-title').textContent = c.id?'Edit customer':'New customer';
   document.getElementById('cust-id').value = c.id||'';
   document.getElementById('cust-name').value = c.name||'';
   document.getElementById('cust-contact').value = c.contact||'';
@@ -6041,10 +6036,10 @@ function renderTracker() {
   if (!_track) {
     el.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.85rem 1rem">
       <div style="min-width:0"><div style="font-weight:700;font-size:14.5px">Track a trip</div>
-        <div style="font-size:12px;color:var(--text3);margin-top:2px;line-height:1.45">GPS measures as you drive. <i class="ti ti-moon"></i> blacks out the screen.</div></div>
+        <div style="font-size:12px;color:var(--text3);margin-top:2px;line-height:1.45">GPS measures the miles as you drive.</div></div>
       <div style="display:flex;gap:.5rem;flex-shrink:0">
-        <button class="btn btn-primary" onclick="startTrip()"><i class="ti ti-player-play"></i> <span>Start trip</span></button>
-        <button class="btn" onclick="sleepOpen()" title="Sleep screen"><i class="ti ti-moon"></i></button>
+        <button class="btn" onclick="startTrip()"><i class="ti ti-player-play"></i> <span>Start trip</span></button>
+        <button class="btn" onclick="sleepOpen()" title="Black out the screen" aria-label="Black out the screen"><i class="ti ti-moon"></i></button>
       </div>
     </div>`;
     return;
@@ -6097,6 +6092,7 @@ function renderMileage() {
   document.getElementById('mi-month-miles').textContent = monthMiles.toLocaleString(undefined,{maximumFractionDigits:2});
   document.getElementById('mi-year-miles').textContent = yearMiles.toLocaleString(undefined,{maximumFractionDigits:2});
 
+  paintFilterBtn('mi', ['mi-from','mi-to']);
   const list = getTripsInRange();
   const el = document.getElementById('mileage-table');
   if (!list.length) { el.innerHTML = `<div class="empty"><i class="ti ti-car"></i><p>No trips logged${(document.getElementById('mi-from')?.value||document.getElementById('mi-to')?.value)?' in this range':' yet'}</p></div>`; return; }
@@ -6119,7 +6115,7 @@ function renderMileage() {
           ${t.purpose&&t.purpose!==title?`<div class="m-card-meta">${esc(t.purpose)}</div>`:''}
           ${t.invoice_number?`<div class="m-card-meta">Invoice #${esc(t.invoice_number)}</div>`:''}
           ${e&&t.client_name?`<div class="m-card-meta">Expense: ${esc(expLabel(e))}</div>`:''}
-          <div class="m-card-meta">${fmtDate(t.date)}${t.trips>1?' · '+t.trips+' trips':''}</div>
+          <div class="m-card-meta">${stDate(t.date)}${t.trips>1?' · '+t.trips+' trips':''}</div>
         </div>
         <div class="m-card-right">
           <div class="m-card-amount">${parseFloat(t.total_miles||0).toLocaleString(undefined,{maximumFractionDigits:2})} mi</div>
@@ -6127,10 +6123,10 @@ function renderMileage() {
       </div>`;}).join('') +
       `<div style="padding:.85rem 1rem;display:flex;justify-content:space-between;font-weight:700"><span>Total shown</span><span>${rangeTotal.toLocaleString(undefined,{maximumFractionDigits:2})} mi</span></div>`;
   } else {
-    el.innerHTML = `<table><thead><tr><th>Date</th><th>Client</th><th>Purpose</th><th>Linked</th><th>Trips</th><th>Miles</th><th></th></tr></thead><tbody>${list.map(t=>{
+    el.innerHTML = `<table><thead><tr><th>Date</th><th>Client</th><th>Purpose</th><th>Linked</th><th class="num">Trips</th><th class="num">Miles</th><th></th></tr></thead><tbody>${list.map(t=>{
       const e=expFor(t);
       const linked = t.invoice_number ? `Inv #${esc(t.invoice_number)}` : (e?`Exp: ${esc(expLabel(e))}`:'—');
-      return `<tr><td>${fmtDate(t.date)}</td><td style="font-weight:500">${esc(t.client_name||'—')}</td><td style="color:var(--text2)">${esc(t.purpose||'—')}</td><td style="color:var(--accent)">${linked}</td><td>${t.trips||1}</td><td style="font-weight:600;font-family:inherit">${parseFloat(t.total_miles||0).toLocaleString(undefined,{maximumFractionDigits:2})}</td><td style="white-space:nowrap"><button class="btn btn-sm" style="margin-right:4px" onclick="editTrip('${t.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteTrip('${t.id}')"><i class="ti ti-trash"></i></button></td></tr>`;}).join('')}</tbody></table><div style="padding:1rem 1.25rem;border-top:1px solid var(--border);font-weight:600;text-align:right">Total shown: ${rangeTotal.toLocaleString(undefined,{maximumFractionDigits:2})} miles</div>`;
+      return `<tr><td>${stDate(t.date)}</td><td style="font-weight:500">${esc(t.client_name||'—')}</td><td style="color:var(--text2)">${esc(t.purpose||'—')}</td><td style="color:var(--accent)">${linked}</td><td class="num">${t.trips||1}</td><td class="num" style="font-weight:600">${parseFloat(t.total_miles||0).toLocaleString(undefined,{maximumFractionDigits:2})}</td><td style="white-space:nowrap"><button class="btn btn-sm" style="margin-right:4px" onclick="editTrip('${t.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteTrip('${t.id}')"><i class="ti ti-trash"></i></button></td></tr>`;}).join('')}</tbody></table><div style="padding:1rem 1.25rem;border-top:1px solid var(--border);font-weight:600;text-align:right">Total shown: ${rangeTotal.toLocaleString(undefined,{maximumFractionDigits:2})} miles</div>`;
   }
 }
 
@@ -6145,7 +6141,7 @@ function openTripModal(trip) {
   if (repBtn) repBtn.style.display = trip ? '' : 'none';
   document.getElementById('trip-delete-btn').style.display = trip ? '' : 'none';
   if (trip) {
-    document.getElementById('trip-title').textContent = 'Edit Trip';
+    document.getElementById('trip-title').textContent = 'Edit trip';
     document.getElementById('trip-id').value = trip.id;
     document.getElementById('trip-date').value = trip.date;
     document.getElementById('trip-client').value = trip.customer_id||'';
@@ -6155,7 +6151,7 @@ function openTripModal(trip) {
     document.getElementById('trip-invoice').value = trip.invoice_number||'';
     document.getElementById('trip-expense').value = trip.expense_id||'';
   } else {
-    document.getElementById('trip-title').textContent = 'Log Trip';
+    document.getElementById('trip-title').textContent = 'Log trip';
     document.getElementById('trip-id').value = '';
     document.getElementById('trip-date').value = today();
     document.getElementById('trip-client').value = '';
@@ -6236,7 +6232,7 @@ function updateTripFold() {
 // trips, purpose}. No new table, no migration.
 // The running total, as TEXT — see the markup note: a readonly input on this form
 // is the thing the owner tried to type into. It also states what the schedule will
-// DO with the figure, which a box labelled "Total Miles" never did.
+// DO with the figure, which a box labelled "Total miles" never did.
 function calcRecurTripMiles() {
   const miles = parseFloat(document.getElementById('recur-trip-miles').value)||0;
   const count = parseInt(document.getElementById('recur-trip-count').value)||1;
@@ -6364,7 +6360,7 @@ async function deleteTrip(id) {
 // ====== JOBS (editable calendar entries shown in dashboard Upcoming) ======
 function openJobModal(job) {
   const j = job || {};
-  document.getElementById('job-modal-title').textContent = j.id ? 'Edit Event' : 'New Event';
+  document.getElementById('job-modal-title').textContent = j.id ? 'Edit event' : 'New event';
   document.getElementById('job-id').value = j.id || '';
   // The Customer link only makes sense with Invoices & Customers on — hide it otherwise.
   const custGrp = document.getElementById('job-customer-group');
@@ -6726,14 +6722,14 @@ function renderBudget(){
   const sched = paySchedule(), bills = getBills();
 
   const nav = `<div class="bud-nav">
-    <button class="btn btn-sm" aria-label="Previous month" onclick="budgetNavMonth(-1)"><i class="ti ti-chevron-left"></i></button>
+    <button class="st-ico-btn" aria-label="Previous month" onclick="budgetNavMonth(-1)"><i class="ti ti-chevron-left"></i></button>
     <div style="text-align:center;min-width:0">
       <h2>${escHtml(monthLabel)}</h2>
       ${isThisMonth
         ? `<div class="bud-tag">This month</div>`
         : `<button class="btn btn-sm" onclick="budgetNavThisMonth()" style="font-size:11px;margin-top:.15rem">Back to this month</button>`}
     </div>
-    <button class="btn btn-sm" aria-label="Next month" onclick="budgetNavMonth(1)"><i class="ti ti-chevron-right"></i></button>
+    <button class="st-ico-btn" aria-label="Next month" onclick="budgetNavMonth(1)"><i class="ti ti-chevron-right"></i></button>
   </div>`;
 
   // First run: no schedule yet → prompt to set paydays.
@@ -6792,15 +6788,14 @@ function renderBudget(){
         <div class="ov-hero-value" style="color:var(--red)">${fmt(totNet)}</div>
         <div class="stat-sub">${fmt(totBills)} in bills${backNote}</div>
       </div>
-      <button class="btn btn-sm" aria-label="Edit pay schedule" title="Edit pay schedule" onclick="openPayScheduleModal()" style="flex-shrink:0"><i class="ti ti-calendar-cog"></i></button>
     </div>
-    <div class="bud-sched">${escHtml(schedSummary())}</div>
+    <button type="button" class="bud-sched" onclick="openPayScheduleModal()">${escHtml(schedSummary())} <span>Change</span></button>
     ${heroProg}
   </div>`;
 
   let sections='';
   if (!bills.length){
-    sections = `<div class="card bud-empty">No bills yet.<br>Tap <b>Add Bill</b> up top to start building the month.</div>`;
+    sections = `<div class="card bud-empty">No bills yet.<br>Add the first one with the + button at the top.</div>`;
   } else if (!paydays.length){
     sections = `<div class="card bud-empty" style="padding:1.5rem 1.25rem">No paydays land in ${escHtml(monthLabel)} for your schedule.<br><button class="btn btn-sm" style="margin-top:.6rem" onclick="openPayScheduleModal()">Check pay schedule</button></div>`;
   } else {
@@ -6815,16 +6810,10 @@ function renderBudget(){
       // paycheck total and "left" match the hero and the reimbursement comes off.
       const need = list.reduce((s,b)=>s+net(b),0);
       const reimbNeed = list.reduce((s,b)=>s+reimb(b),0);
-      const paidAmt = list.reduce((s,b)=>s+(isPaid(b)?net(b):0),0);
       const paidCount = list.filter(isPaid).length;
       const allPaid = list.length>0 && paidCount===list.length;
-      const prog = need>0 ? Math.min(100, Math.round(paidAmt/need*100)) : (allPaid?100:0);
       const rows = list.length ? list.map(b=>billRow(b, !!(earlyIds && earlyIds.has(b.id)))).join('')
         : `<div class="pc-none">Nothing due to this paycheck</div>`;
-      const progRow = list.length ? `<div style="margin-bottom:.7rem">
-        <div class="cat-track" style="height:6px" role="progressbar" aria-valuenow="${prog}" aria-valuemin="0" aria-valuemax="100" aria-label="Bills paid from this paycheck"><div class="cat-fill" data-bar="pc${i}" data-pct="${prog}" style="width:${prog}%;background:var(--green)"></div></div>
-        <div class="pc-status">${allPaid?'<i class="ti ti-circle-check-filled"></i> All paid':`${paidCount} of ${list.length} paid`}</div>
-      </div>` : '';
       const dateKey = ymd(pd);
       const got = getPaycheckAmount(dateKey);
       const left = got!=null ? got - need : null;
@@ -6833,7 +6822,7 @@ function renderBudget(){
       const leftHtml = (got!=null) ? fmt(left)+' left' : '';
       const leftColor = (got!=null) ? (left>=0?'var(--green)':'var(--red)') : 'var(--text3)';
       const payBar = `<div class="pc-payline">
-        <span class="pc-paylabel">You got</span>
+        <span class="pc-paylabel">You were paid</span>
         <span style="color:var(--text3);font-size:14px;flex-shrink:0">$</span>
         <input class="pc-payinput" type="number" min="0" step="0.01" inputmode="decimal" value="${got!=null?got:''}" placeholder="0.00" aria-label="Amount you were paid on ${escHtml(payFmt(pd))}"
           oninput="paycheckLeftLive('${dateKey}',this.value,${need})" onchange="savePaycheckInline('${dateKey}',this.value)">
@@ -6842,9 +6831,8 @@ function renderBudget(){
       return `<div class="card pc-card${allPaid?' is-done':''}">
         <div class="pc-head">
           <div><div class="pc-eyebrow">Paycheck ${i+1}${paydays.length>2&&i===paydays.length-1?' · extra':''}</div><h3 class="pc-date">${payFmt(pd)}</h3></div>
-          <div style="text-align:right"><div class="pc-need">${fmt(need)}</div><div class="pc-need-sub">to pay${reimbNeed>0?` · <span style="color:var(--green)">${fmt(reimbNeed)} back</span>`:''}</div></div>
+          <div style="text-align:right"><div class="pc-need">${fmt(need)}</div><div class="pc-need-sub">${!list.length?'to pay':allPaid?'<span class="pc-ok"><i class="ti ti-circle-check-filled"></i> All paid</span>':`to pay · ${paidCount} of ${list.length} paid`}${reimbNeed>0?` · <span style="color:var(--green)">${fmt(reimbNeed)} back</span>`:''}</div></div>
         </div>
-        ${progRow}
         ${payBar}
         ${rows}
       </div>`;
@@ -6992,7 +6980,7 @@ function nextDueDateForDay(day){
 }
 function openBillModal(id){
   const b = id ? getBills().find(x=>x.id===id) : null;
-  document.getElementById('bill-modal-title').textContent = b ? 'Edit Bill' : 'Add Bill';
+  document.getElementById('bill-modal-title').textContent = b ? 'Edit bill' : 'Add bill';
   document.getElementById('bill-id').value = b ? b.id : '';
   document.getElementById('bill-name').value = b ? (b.name||'') : '';
   // New bills default to one-time (unchecked).
@@ -7432,6 +7420,20 @@ async function bulkDelete(){
 }
 
 // ====== EXPENSES ======
+// The Filter button on Expenses and Mileage. It stays highlighted while a filter is set, so
+// a short list is never a mystery once the panel is closed.
+function toggleFilters(pre) {
+  const box = document.getElementById(pre+'-filters');
+  box.hidden = !box.hidden;
+  document.getElementById(pre+'-filter-btn').setAttribute('aria-expanded', String(!box.hidden));
+}
+function paintFilterBtn(pre, ids) {
+  const btn = document.getElementById(pre+'-filter-btn'); if (!btn) return;
+  const n = ids.filter(id => document.getElementById(id)?.value).length;
+  btn.classList.toggle('on', n > 0);
+  btn.querySelector('span').textContent = n ? 'Filter · ' + n : 'Filter';
+}
+function clearTripFilters() { ['mi-from','mi-to'].forEach(id => { document.getElementById(id).value = ''; }); renderMileage(); }
 function clearExpFilters() {
   const ids = ['exp-search','exp-cat-filter','exp-from','exp-to','exp-bank-filter'];
   ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
@@ -7504,6 +7506,7 @@ function renderExpenses() {
         + `<option value="__none__"${cur==='__none__'?' selected':''}>Not attributed to an account</option>`;
     }
   }
+  paintFilterBtn('exp', ['exp-cat-filter','exp-from','exp-to','exp-bank-filter']);
   // Scope toggle: "This year" (matches the Home card) vs "All time". Reflect the
   // active button, and label the summary with the scope in effect.
   const scope = lsGet('bk-exp-scope','year');
@@ -7537,7 +7540,7 @@ function renderExpenses() {
         ${bulk?bulkCheckHTML(e.id):''}
         <div class="m-card-main">
           <div class="m-card-title">${esc(e.vendor)||'Expense'}</div>
-          <div class="m-card-meta">${fmtDate(e.date)} · ${esc(e.category)||'Other'}</div>
+          <div class="m-card-meta">${stDate(e.date)} · ${esc(e.category)||'Other'}</div>
           ${e.description?`<div class="m-card-meta">${esc(e.description)}</div>`:''}
         </div>
         <div class="m-card-right">
@@ -7547,7 +7550,7 @@ function renderExpenses() {
         ${e.receipt_path&&!bulk?`<div class="m-card-actions"><button class="btn btn-sm" aria-label="View receipt" title="View receipt" onclick="event.stopPropagation();viewReceipt('${e.receipt_path}')"><i class="ti ti-paperclip"></i></button></div>`:''}
       </div>`).join('');
   } else {
-    el.innerHTML = `<table><thead><tr>${bulk?'<th class="bulk-td"></th>':''}<th>Date</th><th>Vendor</th><th>Category</th><th>Description</th><th>Method</th><th>Amount</th><th></th></tr></thead><tbody>${list.map(e=>`<tr class="${bulk&&_bulkSel.has(e.id)?'bulk-sel':''}">${bulk?`<td class="bulk-td" onclick="bulkToggle('${e.id}')">${bulkCheckHTML(e.id)}</td>`:''}<td>${fmtDate(e.date)}</td><td style="font-weight:500">${esc(e.vendor)}</td><td><span class="badge badge-gray">${esc(e.category)}</span>${e.reimbursed?' <span class="badge badge-green">Reimbursed</span>':''}</td><td style="color:var(--text2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.description)||'—'}</td><td>${esc(e.method)||'—'}</td><td class="red" style="font-family:inherit">${fmt(e.amount)}</td><td style="white-space:nowrap">${e.receipt_path?`<button class="btn btn-sm" style="margin-right:4px" title="View receipt" onclick="viewReceipt('${e.receipt_path}')"><i class="ti ti-paperclip"></i></button>`:''}<button class="btn btn-sm" style="margin-right:4px" title="Duplicate" onclick="duplicateExpense('${e.id}')"><i class="ti ti-copy"></i></button><button class="btn btn-sm" style="margin-right:4px" onclick="editExpense('${e.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteExpense('${e.id}')"><i class="ti ti-trash"></i></button></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="${bulk?6:5}" style="font-weight:700;text-align:right;padding:.85rem 1rem;border-top:2px solid var(--border)">${list.length} expense${list.length===1?'':'s'}${reimbAmt>0?` <span style="font-weight:400;color:var(--text3)">· excl. ${fmt(reimbAmt)} reimbursed</span>`:''}</td><td class="red" style="font-weight:700;font-family:inherit;padding:.85rem 1rem;border-top:2px solid var(--border)">${fmt(totalAmt)}</td><td style="border-top:2px solid var(--border)"></td></tr></tfoot></table>`;
+    el.innerHTML = `<table><thead><tr>${bulk?'<th class="bulk-td"></th>':''}<th>Date</th><th>Vendor</th><th>Category</th><th>Description</th><th>Method</th><th class="num">Amount</th><th></th></tr></thead><tbody>${list.map(e=>`<tr class="${bulk&&_bulkSel.has(e.id)?'bulk-sel':''}">${bulk?`<td class="bulk-td" onclick="bulkToggle('${e.id}')">${bulkCheckHTML(e.id)}</td>`:''}<td>${stDate(e.date)}</td><td style="font-weight:500">${esc(e.vendor)}</td><td><span class="badge badge-gray">${esc(e.category)}</span>${e.reimbursed?' <span class="badge badge-green">Reimbursed</span>':''}</td><td style="color:var(--text2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.description)||'—'}</td><td>${esc(e.method)||'—'}</td><td class="red num" style="font-weight:600">${fmt(e.amount)}</td><td style="white-space:nowrap">${e.receipt_path?`<button class="btn btn-sm" style="margin-right:4px" title="View receipt" onclick="viewReceipt('${e.receipt_path}')"><i class="ti ti-paperclip"></i></button>`:''}<button class="btn btn-sm" style="margin-right:4px" title="Duplicate" onclick="duplicateExpense('${e.id}')"><i class="ti ti-copy"></i></button><button class="btn btn-sm" style="margin-right:4px" onclick="editExpense('${e.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteExpense('${e.id}')"><i class="ti ti-trash"></i></button></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="${bulk?6:5}" style="font-weight:700;text-align:right;padding:.85rem 1rem;border-top:2px solid var(--border)">${list.length} expense${list.length===1?'':'s'}${reimbAmt>0?` <span style="font-weight:400;color:var(--text3)">· excl. ${fmt(reimbAmt)} reimbursed</span>`:''}</td><td class="red num" style="font-weight:700;padding:.85rem 1rem;border-top:2px solid var(--border)">${fmt(totalAmt)}</td><td style="border-top:2px solid var(--border)"></td></tr></tfoot></table>`;
   }
 }
 
@@ -7750,7 +7753,7 @@ function openExpenseModal(exp) {
   pendingReceiptFile = null; pendingReceiptRemove = false;
   _recPairTxn = null;      // only addExpenseFromTxn re-arms this after opening
   const e = exp || {};
-  document.getElementById('exp-title').textContent = exp?'Edit Expense':'New Expense';
+  document.getElementById('exp-title').textContent = exp?'Edit expense':'New expense';
   document.getElementById('exp-id').value = e.id||'';
   document.getElementById('exp-date').value = e.date||today();
   document.getElementById('exp-vendor').value = e.vendor||'';
@@ -7784,7 +7787,7 @@ function duplicateExpense(id) {
     account_id: src.account_id, description: src.description, reimbursed: src.reimbursed,
     date: today(),
   });
-  document.getElementById('exp-title').textContent = 'Duplicate Expense';
+  document.getElementById('exp-title').textContent = 'Duplicate expense';
   // Nudge focus to the date field so changing it is the obvious next step.
   setTimeout(() => { const d = document.getElementById('exp-date'); if (d) d.focus(); }, 80);
 }
@@ -8016,9 +8019,9 @@ let recurManagerKind = 'invoice';
 // another ternary. (The Worker can't import this, so it keeps its own copy of the
 // mapping right next to the query — see runRecurringReminders.)
 const RECUR_KINDS = {
-  invoice: { module:'invoicing', plural:'invoices', title:'Recurring Invoices', single:'Recurring Invoice', add:'New Recurring Invoice', type:'Recurring invoice', noun:'Draft invoice', hint:'e.g. Monthly maintenance — Acme' },
-  expense: { module:'expenses',  plural:'expenses', title:'Recurring Expenses', single:'Recurring Expense', add:'New Recurring Expense', type:'Recurring expense', noun:'Expense',       hint:'e.g. Adobe subscription' },
-  trip:    { module:'mileage',   plural:'trips',    title:'Recurring Trips',    single:'Recurring Trip',    add:'New Recurring Trip',    type:'Recurring trip',    noun:'Trip',          hint:'e.g. Weekly bank run' },
+  invoice: { module:'invoicing', plural:'invoices', title:'Recurring invoices', single:'Recurring invoice', add:'New recurring invoice', type:'Recurring invoice', noun:'Draft invoice', hint:'e.g. Monthly maintenance — Acme' },
+  expense: { module:'expenses',  plural:'expenses', title:'Recurring expenses', single:'Recurring expense', add:'New recurring expense', type:'Recurring expense', noun:'Expense',       hint:'e.g. Adobe subscription' },
+  trip:    { module:'mileage',   plural:'trips',    title:'Recurring trips',    single:'Recurring trip',    add:'New recurring trip',    type:'Recurring trip',    noun:'Trip',          hint:'e.g. Weekly bank run' },
 };
 function recurMeta(kind) { return RECUR_KINDS[kind] || RECUR_KINDS.expense; }
 function recurHidden(kind) { return isModuleHidden(recurMeta(kind).module); }
@@ -8307,6 +8310,8 @@ function toggleDashCard(header){
   // Widgets are drawn lazily (see renderDashboard), so unfolding one is when it
   // actually gets its content.
   if (!collapsed) renderDashCard(card.id);
+  // On a desktop the category card changes the chart's width, and it's drawn to measure.
+  if (card.id === 'dash-card-cat' && window.innerWidth >= 1100) renderDashCard('dash-card-flow');
   markFoldState(card);
 }
 function applyDashCollapsed(){
@@ -8425,14 +8430,14 @@ function renderReport(r) {
     const cats={};cache.expenses.filter(e=>!e.reimbursed).forEach(e=>{cats[e.category]=(cats[e.category]||0)+parseFloat(e.amount||0);});
     const sorted=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
     const total=cache.expenses.filter(e=>!e.reimbursed).reduce((s,e)=>s+parseFloat(e.amount||0),0)||1;
-    lastReportHTML = reportDoc(bizName, bizMeta, 'Expense Summary', 'All Time', `
+    lastReportHTML = reportDoc(bizName, bizMeta, 'Expense Summary', 'All time', `
       <table class="rtable"><thead><tr><th style="text-align:left">CATEGORY</th><th style="text-align:right">AMOUNT</th><th style="text-align:right;width:64px">%</th></tr></thead><tbody>
       ${sorted.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="mono" style="text-align:right">${fmt(v)}</td><td class="mono" style="text-align:right">${Math.round((v/total)*100)}%</td></tr>`).join('')||'<tr><td>No expenses</td><td class="mono" style="text-align:right">$0.00</td><td style="text-align:right">0%</td></tr>'}
       </tbody></table>
       <div class="rtotal"><span>TOTAL</span><span class="mono">${fmt(cache.expenses.filter(e=>!e.reimbursed).reduce((s,e)=>s+parseFloat(e.amount||0),0))}</span></div>
     `);
     lastReportTitle = 'Expense Summary';
-    el.innerHTML = reportScreen('Expense Summary — All Time');
+    el.innerHTML = reportScreen('Expense Summary — All time');
   } else if (r==='budget') {
     // Monthly budget report — laid out like the other reports (paycheck sections
     // + a "you pay" total), with a month picker.
@@ -10900,7 +10905,7 @@ function openOwnerTxModal(tx) {
   const aSel = document.getElementById('owner-tx-account');
   aSel.innerHTML = '<option value="">— none —</option>' + (cache.accounts||[]).map(a=>`<option value="${a.id}">${escHtml(a.name)}</option>`).join('');
   if (tx) {
-    document.getElementById('owner-tx-title').textContent = 'Edit Owner Activity';
+    document.getElementById('owner-tx-title').textContent = 'Edit owner activity';
     document.getElementById('owner-tx-id').value = tx.id;
     document.getElementById('owner-tx-date').value = tx.date;
     document.getElementById('owner-tx-kind').value = tx.kind || 'contribution';
@@ -10908,7 +10913,7 @@ function openOwnerTxModal(tx) {
     document.getElementById('owner-tx-account').value = tx.account_id||'';
     document.getElementById('owner-tx-note').value = tx.note||'';
   } else {
-    document.getElementById('owner-tx-title').textContent = 'Log Owner Activity';
+    document.getElementById('owner-tx-title').textContent = 'Log owner activity';
     document.getElementById('owner-tx-id').value = '';
     document.getElementById('owner-tx-date').value = today();
     document.getElementById('owner-tx-kind').value = 'contribution';
@@ -11676,7 +11681,7 @@ function stTap(el) {
 }
 // "Open" goes to the record's own form, where there is one. Loan payments recorded
 // before Loans was removed (v522) still count here but have no form to open.
-function openRecItem(fp) { return fp.startsWith('l:') ? null : { icon:'ti-pencil', label: /^(b|pc):/.test(fp) ? 'Open Budget' : 'Open this record', run:() => editRecFromFp(fp) }; }
+function openRecItem(fp) { return fp.startsWith('l:') ? null : { icon:'ti-pencil', label: /^(b|pc):/.test(fp) ? 'Open budget' : 'Open this record', run:() => editRecFromFp(fp) }; }
 function openRecMenu(fp) {
   const s = _recState, i = s && s.info && s.info[fp]; if (!i) return;
   const r = i.r, multi = (_plaidBanks||[]).length > 1, mo = i.month ? parseDate(i.month + '-01').toLocaleDateString('en-US',{month:'long'}) : '';
@@ -12817,7 +12822,7 @@ async function toggleAppLock() {
   // type:'password' matters here — window.prompt() rendered the passcode in clear
   // text, in a box sized for someone standing next to you to read.
   if (lockPinSet()) {
-    const pin = await askText({ title: 'Turn off App Lock', label: 'Current passcode',
+    const pin = await askText({ title: 'Turn off app lock', label: 'Current passcode',
       type: 'password', inputMode: 'numeric', okLabel: 'Turn off' });
     if (pin == null) return;
     if (await sha256(pin) !== lsGet('bk-lock-pin')) { showToast('Wrong passcode', 'error'); return; }
