@@ -607,5 +607,20 @@ test('the trip link fields follow their own sections', () => {
     'the trip link row should hide only when both sections are off');
 });
 
+// --- v519: one name per place, and the colour rules on a phone ----------------
+test('a tab, its page title and its Sections row all use the same name', () => {
+  const titles = Object.fromEntries([...src.match(/const titles = \{([^}]*)\}/)[1]
+    .matchAll(/(\w+):'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const nav = [...src.matchAll(/data-page="(\w+)" onclick="showPage[^>]*><i [^>]*><\/i><span>([^<]*)<\/span>/g)];
+  ok(nav.length === 9, 'expected 9 nav tabs, found ' + nav.length);
+  for (const [, page, label] of nav) ok(titles[page] === label, `tab "${label}" opens a page titled "${titles[page]}"`);
+  for (const m of src.matchAll(/id:'(\w+)',\s*label:'([^']*)'[^\n]*pages:\['(\w+)'\]/g))
+    ok(titles[m[3]] === m[2], `section "${m[2]}" vs page title "${titles[m[3]]}"`);
+});
+test('expense amounts stay red on the phone card', () => {
+  const base = src.indexOf('.m-card-amount{'), red = src.indexOf('.m-card-amount.red{color:var(--red)}');
+  ok(base > -1 && red > base, '.m-card-amount sets a colour, so .red needs its own rule after it');
+});
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

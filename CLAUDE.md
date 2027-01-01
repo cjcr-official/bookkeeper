@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **518** (see `version.json` — that file is the source of truth).
+Current version: **519** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1597,6 +1597,25 @@ minute until the cache refreshes.
 ---
 
 ## Styling / UX rules to preserve
+
+- **Clarity rules (v519).** The owner called the app "muddy": right behaviour, hard to
+  read. Nothing was removed; these are what fixed it, so keep them:
+  1. **One name per place.** Tab = page title = Sections row (Home, Statements, Time
+     Clock, Loans). `test/modules.test.mjs` pins it. The account a record clears
+     through is called **Bank account** in every form and menu. Code, comments and the
+     notes above still say "Paid from" for the `recon_bank` tag; the screen doesn't,
+     because it was wrong for a deposit.
+  2. **Three text levels that look different**: `--text`, `--text2` (about 9:1 or more on
+     `--surface`), `--text3` (4.5:1 or more). `--text2` had drifted to within a shade of
+     `--text3` in every dark theme, which flattened every screen.
+  3. **Row buttons are quiet.** `.m-card-actions` and `.btn-sm.btn-danger` are neutral
+     until pressed. Red at rest means money out or overdue. A form footer's Delete is
+     full size and stays red.
+  4. **Mono capitals are for a field's NAME only.** Explanations after it, and text beside
+     a checkbox, are ordinary sentences (`label span[style*="font-weight:400"]`,
+     `label:has(>input[type="checkbox"])`).
+  5. **Don't say it twice.** No group header over a single card of the same name (Home's
+     groups are Schedule and Money), no zero tax line on the invoice form.
 
 - **Income is ALWAYS green, expenses red** (charts, amounts, badges). Non-negotiable.
 - **Modern revamp design system (v90+):** violet gradient accent (`--accent` →
