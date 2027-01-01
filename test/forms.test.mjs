@@ -191,10 +191,10 @@ function foldDoc(fields) {
 }
 function runFolds(fields, expenses = []) {
   const doc = foldDoc(fields);
-  new Function('document', 'fmt', 'editingInvExpenses', `
+  new Function('document', 'fmt', 'editingInvExpenses', 'stDate', 'editingEstimate', 'paintInvPayment', `
     ${extract('updateInvFolds')}
     updateInvFolds();
-  `)(doc, v => '$' + Number(v).toFixed(2), expenses);
+  `)(doc, v => '$' + Number(v).toFixed(2), expenses, d => d.slice(5), false, () => {});
   return doc;
 }
 const paidFields = (over = {}) => Object.assign({
@@ -203,37 +203,81 @@ const paidFields = (over = {}) => Object.assign({
   'inv-total-miles': '', 'inv-notes': '',
 }, over);
 
-test('a collapsed payment fold still says what was recorded', () => {
-  const d = runFolds(paidFields({
-    'inv-status': { options: ['Draft', 'Sent', 'Paid', 'Overdue'], selectedIndex: 2 },
-    'inv-amount-paid': '300', 'inv-pay-method': 'Check',
-  }));
-  eq(d._sum('payment'), 'Paid · $300.00 Check');
+test('the folded number and dates still say what they are', () => {
+  const d = runFolds(paidFields({ 'inv-number': '2701', 'inv-date': '2027-01-01', 'inv-due': '2027-01-31' }));
+  eq(d._sum('details'), '#2701 · 01-01 · due 01-31');
+  eq(runFolds(paidFields())._sum('details'), 'No number · No date');
 });
 
-test('an unpaid invoice says so rather than showing a blank fold', () => {
-  const d = runFolds(paidFields());
-  eq(d._sum('payment'), 'Draft · nothing recorded');
-});
-
-test('mileage and customer expenses summarise their own contents', () => {
-  const d = runFolds(paidFields({ 'inv-trips': '2', 'inv-total-miles': '48.00' }),
-    [{ amount: 40 }, { amount: 35 }]);
-  eq(d._sum('mileage'), '2 trips · 48.00 mi');
-  eq(d._sum('expenses'), '2 items · $75.00');
-});
-
-test('one trip and one item are not pluralised', () => {
-  const d = runFolds(paidFields({ 'inv-trips': '1', 'inv-total-miles': '24.00' }), [{ amount: 40 }]);
-  eq(d._sum('mileage'), '1 trip · 24.00 mi');
-  eq(d._sum('expenses'), '1 item · $40.00');
+test('mileage summarises its own contents', () => {
+  eq(runFolds(paidFields({ 'inv-trips': '2', 'inv-total-miles': '48.00' }))._sum('mileage'), '2 trips · 48.00 mi');
+  eq(runFolds(paidFields({ 'inv-trips': '1', 'inv-total-miles': '24.00' }))._sum('mileage'), '1 trip · 24.00 mi');
+  eq(runFolds(paidFields({ 'inv-trips': '1', 'inv-total-miles': '0.00' }))._sum('mileage'), '1 trip · no miles saved');
 });
 
 test('empty sections read as None, never as an empty header', () => {
   const d = runFolds(paidFields());
   eq(d._sum('mileage'), 'None');
-  eq(d._sum('expenses'), 'None');
   eq(d._sum('notes'), 'None');
+});
+
+// ── Status and payment (v535) ──
+const payStatus = new Function(extract('invPayStatus') + '; return invPayStatus;')();
+test('part of the money never makes an invoice Paid', () => {
+  // balanceDue() is 0 for a Paid invoice, so the rest of the bill left Outstanding.
+  eq(payStatus('paid', 100, 150), 'sent');
+  eq(payStatus('paid', 150, 150), 'paid');
+  eq(payStatus('sent', 150, 150), 'paid');
+  eq(payStatus('draft', 50, 150), 'draft');
+  eq(payStatus('paid', 0, 150), 'paid', 'Paid with no amount still means in full');
+});
+test('an old invoice already saved as Paid is not reopened by an unrelated edit', () => {
+  const prev = { status: 'paid', amount_paid: 100, total: 150 };
+  eq(payStatus('paid', 100, 150, prev), 'paid');
+  eq(payStatus('paid', 100, 175, prev), 'sent', 'its total changed, so the rest is owed');
+});
+function payForm(fields, total) {
+  const els = {}, g = id => els[id] || (els[id] = { value: '', style: {}, textContent: '', focus() {} });
+  for (const k in fields) g(k).value = fields[k];
+  const doc = { getElementById: g, querySelectorAll: () => [] };
+  const api = new Function('document', 'fmt', 'today', 'invFormTotal', 'invFormPrev', 'state', `
+    let _invPayAuto = false, _invPayStash = null, _invPartOpen = false;
+    function updateInvFolds() { paintInvPayment(); }
+    function calcInvTotals() { if (_invPayAuto) document.getElementById('inv-amount-paid').value = invFormTotal().toFixed(2); paintInvPayment(); }
+    ${['invPayStatus', 'paintInvPayment', 'setInvStatus', 'markInvoicePaidFull'].map(extract).join('\n')}
+    return { setInvStatus, calcInvTotals };`)(doc, v => '$' + v.toFixed(2), () => '2027-01-01', () => total.v, () => null, {});
+  return { g, ...api };
+}
+test('tapping Paid fills the payment in, and it follows the total', () => {
+  const total = { v: 100 }, f = payForm({ 'inv-status': 'draft' }, total);
+  f.setInvStatus('paid');
+  eq([f.g('inv-amount-paid').value, f.g('inv-paid-date').value, f.g('inv-status').value].join('|'), ['100.00', '2027-01-01', 'paid'].join('|'));
+  total.v = 150; f.calcInvTotals();
+  eq(f.g('inv-amount-paid').value, '150.00', 'an item added after tapping Paid left it short');
+});
+test('a payment can be taken off again, and put back', () => {
+  const f = payForm({ 'inv-status': 'paid', 'inv-amount-paid': '100', 'inv-paid-date': '2026-12-01', 'inv-pay-method': 'Check' }, { v: 100 });
+  f.setInvStatus('sent');
+  eq([f.g('inv-status').value, f.g('inv-amount-paid').value, f.g('inv-paid-date').value].join('|'), ['sent', '', ''].join('|'));
+  f.setInvStatus('paid');
+  eq([f.g('inv-amount-paid').value, f.g('inv-paid-date').value, f.g('inv-pay-method').value].join('|'), ['100', '2026-12-01', 'Check'].join('|'));
+});
+test('Draft and Sent leave a part payment alone', () => {
+  const f = payForm({ 'inv-status': 'sent', 'inv-amount-paid': '40' }, { v: 100 });
+  f.setInvStatus('draft');
+  eq(f.g('inv-amount-paid').value, '40'); eq(f.g('inv-owed').textContent, 'Still owed: $60.00');
+});
+test('opening an invoice never rewrites the miles already on it', () => {
+  // It used to work them out again from the customer: a changed distance rewrote old
+  // invoices, and a deleted customer zeroed them, which deleted the logged trip.
+  const run = (fields, customers, picked) => {
+    const els = {}, g = id => els[id] || (els[id] = { value: fields[id] || '', textContent: '' });
+    new Function('document', 'cache', 'updateInvFolds', 'picked', extract('calcInvMiles') + ';calcInvMiles(picked)')({ getElementById: g }, { customers }, () => {}, picked);
+    return [g('inv-miles').value, g('inv-total-miles').value];
+  };
+  eq(run({ 'inv-miles': '24', 'inv-trips': '2', 'inv-customer': 'c' }, [{ id: 'c', miles: 50 }]).join('|'), [24, '48.00'].join('|'));
+  eq(run({ 'inv-miles': '24', 'inv-trips': '2' }, []).join('|'), [24, '48.00'].join('|'));
+  eq(run({ 'inv-miles': '24', 'inv-trips': '1', 'inv-customer': 'c' }, [{ id: 'c', miles: 50 }], true).join('|'), [100, '100.00'].join('|'));
 });
 
 test('a long note is previewed, not dumped into the header', () => {
@@ -264,12 +308,12 @@ test('a fold body is hidden by CSS, so the values survive being collapsed', () =
 
 test('every fold header has a summary slot and an aria-expanded state', () => {
   const modal = src.slice(src.indexOf('id="modal-invoice"'), src.indexOf('id="save-inv-btn"'));
-  for (const key of ['payment', 'expenses', 'mileage', 'notes']) {
+  for (const key of ['details', 'mileage', 'notes']) {
     ok(modal.includes('id="invfold-' + key + '"'), 'no fold container for ' + key);
     ok(modal.includes('id="invfold-sum-' + key + '"'), 'no summary slot for ' + key);
   }
   const heads = [...modal.matchAll(/class="form-fold-head"[^>]*/g)];
-  eq(heads.length, 4, 'expected one header per fold');
+  eq(heads.length, 3, 'expected one header per fold');
   ok(heads.every(h => h[0].includes('aria-expanded')), 'a fold header must report its state');
   // One implementation behind all three folded forms (invoice, Log Trip, recurring
   // trip); toggleInvFold is the invoice form's thin key → id wrapper over it.
@@ -279,10 +323,8 @@ test('every fold header has a summary slot and an aria-expanded state', () => {
 });
 
 test('openInvoiceModal opens a fold that already holds something', () => {
-  // Otherwise editing a paid invoice would hide the payment behind a tap the user
-  // has no reason to make.
   const fn = extract('openInvoiceModal');
-  for (const key of ['payment', 'mileage', 'expenses', 'notes'])
+  for (const key of ['details', 'mileage', 'notes'])
     ok(fn.includes("toggleInvFold('" + key + "'"), 'openInvoiceModal never decides the ' + key + ' fold');
   ok(fn.includes('renderInvExpenses()'),
     'the billed-parts rows must be drawn on open, or an auto-opened fold shows an empty list');
@@ -290,11 +332,11 @@ test('openInvoiceModal opens a fold that already holds something', () => {
 });
 
 test('every path that changes a summarised figure repaints the summaries', () => {
-  for (const fn of ['calcInvMiles', 'markInvoicePaidFull', 'renderInvExpenses'])
+  for (const fn of ['calcInvMiles', 'markInvoicePaidFull', 'renderInvExpenses', 'calcInvTotals', 'setEstimateForm'])
     ok(extract(fn).includes('updateInvFolds()'), fn + ' can leave a fold summary stale');
   // The payment fields are plain inputs — they repaint from the markup.
   const modal = src.slice(src.indexOf('id="modal-invoice"'), src.indexOf('id="save-inv-btn"'));
-  for (const id of ['inv-amount-paid', 'inv-status', 'inv-pay-method', 'inv-notes']) {
+  for (const id of ['inv-amount-paid', 'inv-number', 'inv-date', 'inv-due', 'inv-notes']) {
     const tag = modal.match(new RegExp('<(?:input|select|textarea)[^>]*id="' + id + '"[^>]*>'));
     ok(tag && /updateInvFolds\(\)/.test(tag[0]), id + ' can change a summary without repainting it');
   }

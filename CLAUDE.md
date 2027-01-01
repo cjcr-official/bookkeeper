@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **534** (see `version.json` — that file is the source of truth).
+Current version: **535** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1443,32 +1443,24 @@ minute until the cache refreshes.
   something after it) print in full. Suppress the notes, never the footer — the footer
   is the designed closer and it's what a note-less invoice ends on. `money.test.mjs`
   pins both directions, since too loose a match would swallow real payment terms.
-  **The form is folded, not flat (v508).** The invoice editor asked for everything at
-  once — status, payment, a bank picker, three mileage boxes, customer expenses and
-  notes — for what is nearly always "pick a customer, type a line, Save". The top of
-  the form is now just the invoice header (customer + number + both dates, two-across
-  on a phone via `.form-row.tight`/`.tight.lead`) and the line items; **Status &
-  payment** (status lives WITH the payment that sets it), **Customer expenses**,
-  **Mileage** and **Notes** are `.form-fold` sections. Three rules make folding safe,
-  and all three are pinned by `test/forms.test.mjs`:
-  1. **Nothing is unmounted.** A fold body is `display:none`, so every field keeps its
-     value and `saveInvoice()` reads exactly what it always did — the same "a hidden
-     field keeps its value" rule the Sections work follows.
-  2. **A collapsed fold states its contents.** `updateInvFolds()` writes a live summary
-     into each header (`Paid · $300.00 Check`, `2 items · $75.00`, `2 trips · 48.00 mi`),
-     so folding hides controls, never facts. It is called from EVERY path that can move
-     one of those figures — the payment fields' own handlers, `calcInvMiles`,
-     `renderInvExpenses`, `markInvoicePaidFull` — because a stale summary would tell the
-     owner an invoice is unpaid while it holds a payment.
-  3. **A fold that holds something opens itself** when the invoice loads
-     (`openInvoiceModal`), so editing a paid invoice still shows the payment. Notes are
-     the exception: `profile.terms` prefills every invoice, so only notes the user
-     actually changed count as content.
-  Customer expenses sit ABOVE the totals — everything that makes the number is on the
-  same side of it — and `openInvoiceModal` now calls `renderInvExpenses()`, which
-  nothing did before: the block was drawn only by add/remove, so reopening an invoice
-  with billed parts showed an empty list while the total above counted rows the owner
-  couldn't see.
+  **The invoice form (v535, rebuilt at the owner's request: "muddy, a lot going on").** Top to
+  bottom: customer, items, total, Draft | Sent | Paid. Number & dates, Mileage and Notes are flat
+  one-line folds (`.form-fold.flat`). Rules, pinned by `test/forms.test.mjs`:
+  1. **Nothing is unmounted, and a closed fold says what it holds** (`updateInvFolds`, called from
+     every path that can change it). Mileage and changed notes open themselves.
+  2. **`#inv-status` holds the status; the three buttons are its face** (`setInvStatus`). Payment
+     fields show only for Paid, or a part payment. Tapping Paid fills in the total and today and
+     follows the total (`_invPayAuto`) until the amount is typed over. Leaving Paid takes the
+     payment off, or Save would turn it straight back; tapping Paid again restores it.
+  3. **Part of the money is never Paid** (`invPayStatus`, used by the form and Save). `balanceDue`
+     reads Paid as owing nothing, so the rest vanished from Outstanding. Old invoices saved that
+     way keep their status until their amount or total changes.
+  4. **Overdue is worked out from the due date**, so it isn't a choice here.
+  5. **Opening an invoice keeps the miles on it.** Only picking a customer takes that customer's
+     distance (`calcInvMiles(true)`).
+  6. Date boxes on items stay hidden until asked for or used (`_invLineDates`). Customer expenses
+     sit under the items, above the total. Blank items aren't saved. "+ New customer" is in the
+     customer list (`pickInvCustomer`). Item rows are one grid for phone and desktop (`.il-row`).
 - **Payments:** `amount_paid`/`paid_date`/`payment_method`; partial payments;
   `balanceDue(inv)` and `effectiveStatus(inv)` (fully-paid → paid; past-due →
   overdue). Outstanding = sum of balances (excl. drafts). PDF shows Paid/Balance
@@ -1597,8 +1589,8 @@ minute until the cache refreshes.
   `test/forms.test.mjs` fails on any `readonly`/`disabled` input in **either** mileage
   form — the owner then asked for the two to match (v516), which spent the carve-out
   the Log Trip form had for being older and familiar, so `calcTripMiles()` paints
-  `Logs <b>24.50 mi</b>` the same way. The INVOICE form's readonly totals are
-  untouched; leave them alone unless the owner asks. The recurring editor's
+  `Logs <b>24.50 mi</b>` the same way. The INVOICE form's readonly totals went
+  the same way in v535. The recurring editor's
   Label placeholder is per-kind too (`RECUR_KINDS[kind].hint`): an invoice's example
   sitting over a trip schedule is its own small lie.
   **The two mileage forms are one form twice, and the optional half is folded
