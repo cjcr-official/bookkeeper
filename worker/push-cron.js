@@ -165,7 +165,10 @@ async function taxEstimate(req, env) {
   // Try the current tax year first, then fall back to 2025 if PolicyEngine
   // doesn't yet model it. First success wins.
   const curYear = String(new Date().getUTCFullYear());
-  const years = [...new Set([curYear, '2025'])];
+  // The app can ask about a past year. Never a future one: a bad value means "now".
+  const asked = Number(body.year);
+  const want = Number.isInteger(asked) && asked >= 2020 && asked < Number(curYear) ? String(asked) : curYear;
+  const years = [...new Set([want, '2025'])];
   for (const year of years) {
     // Business net profit → self-employment income (drives SE tax + QBI). Other
     // household income → wages. self_employment_tax is a PERSON-level variable

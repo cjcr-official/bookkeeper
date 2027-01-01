@@ -506,6 +506,9 @@ div.st-bank{cursor:default;border-color:transparent;background:transparent;paddi
 .st-ico-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;padding:0;border:none;border-radius:var(--radius-sm);background:transparent;color:var(--text2);font-size:20px;cursor:pointer}
 @media(hover:hover){.st-ico-btn:hover{background:var(--bg2)}}
 .st-ico-btn[disabled]{opacity:.25;cursor:default;background:none}
+.yr-row{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:-.4rem -.6rem .35rem 0;font-size:13px;font-weight:600;color:var(--text2)}
+.yr-row:has(.yr-nav:empty){display:none}
+#page-mileage .yr-row{margin:0 0 .35rem}
 .st-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow);margin-bottom:1rem;overflow:hidden}
 .st-card-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.9rem 1rem .5rem}
 .st-card-head h3{font-size:15px;font-weight:700;letter-spacing:-.2px}
@@ -1594,9 +1597,10 @@ td .btn.btn-sm i{font-size:17px}
           <button class="btn btn-primary" onclick="showPage('settings',null);showSettingsSection('sections')"><i class="ti ti-settings"></i> Choose your sections</button>
         </div>
         <div class="overview" data-module-all="invoicing expenses mileage">
+          <div class="yr-row"><span>Your totals</span><div class="st-year yr-nav"></div></div>
           <div class="ov-hero" data-module="invoicing">
             <div>
-              <div class="ov-hero-label">Net profit this year</div>
+              <div class="ov-hero-label" id="stat-profit-lbl">Net profit this year</div>
               <div class="ov-hero-value" id="stat-profit">$0.00</div>
             </div>
             <div class="ov-margin" id="ov-margin" style="display:none"></div>
@@ -1734,10 +1738,7 @@ td .btn.btn-sm i{font-size:17px}
 
       <!-- EXPENSES -->
       <div id="page-expenses" class="page">
-        <div class="seg seg-full">
-          <button type="button" id="exp-scope-year" onclick="setExpScope('year')">This year</button>
-          <button type="button" id="exp-scope-all" onclick="setExpScope('all')">All time</button>
-        </div>
+        <div class="seg seg-full" id="exp-scope"></div>
         <div id="exp-summary" class="exp-hero"></div>
         <div class="list-tools">
           <div class="search"><i class="ti ti-search"></i>
@@ -2015,9 +2016,10 @@ td .btn.btn-sm i{font-size:17px}
       <div id="page-mileage" class="page">
         <!-- GPS trip tracker: Start → drive → Finish prefills the Log Trip modal -->
         <div class="card" id="trip-tracker" style="margin-bottom:1rem"></div>
+        <div class="yr-row"><span>Your miles</span><div class="st-year yr-nav"></div></div>
         <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
           <div class="stat-card"><div class="stat-label">This month</div><div class="stat-value" id="mi-month-miles">0</div><div class="stat-sub">miles</div></div>
-          <div class="stat-card"><div class="stat-label">This year</div><div class="stat-value" id="mi-year-miles">0</div><div class="stat-sub">miles</div></div>
+          <div class="stat-card"><div class="stat-label" id="mi-year-lbl">This year</div><div class="stat-value" id="mi-year-miles">0</div><div class="stat-sub">miles</div></div>
           <div class="stat-card"><div class="stat-label">All time</div><div class="stat-value" id="mi-total-miles">0</div><div class="stat-sub">miles</div></div>
         </div>
         <div class="list-tools" style="align-items:center;margin-bottom:.6rem">
@@ -3964,9 +3966,49 @@ function applyIconLinks() {
   a.href = 'icon-180.png';
 }
 
+// ====== WHICH YEAR ======
+// The totals on Home, Expenses, Mileage, the P&L and Owner activity are all for ONE year,
+// the same one everywhere, so two screens can't disagree. It starts at the current year on
+// every launch (null = "whatever year it is now", so it also rolls over at midnight).
+let _viewYear = null;
+function curYear() { return +today().slice(0,4); }
+function viewYear() { return _viewYear || curYear(); }
+// Every year that has something in it, newest first, always including this one.
+function dataYears() {
+  const now = curYear(); let first = now;
+  [cache.invoices, cache.expenses, cache.trips, cache.owner_transactions].forEach(l => (l||[]).forEach(x => {
+    const y = +String(x.date||'').slice(0,4); if (y >= 2000 && y < first) first = y; }));
+  return Array.from({ length: now - first + 1 }, (_, i) => now - i);
+}
+function setViewYear(y) {
+  y = +y; const now = curYear();
+  _viewYear = y && y < now ? y : null;
+  if (currentPage === 'accounts') renderOwnerTx();   // the rest of Statements has its own year
+  else rerenderCurrentView();
+}
+function yearNavHTML() {
+  const ys = dataYears(), y = viewYear(); if (ys.length < 2) return '';
+  return `<button type="button" class="st-ico-btn" onclick="setViewYear(${y-1})" aria-label="Previous year"${y <= ys[ys.length-1] ? ' disabled' : ''}><i class="ti ti-chevron-left"></i></button>${y}<button type="button" class="st-ico-btn" onclick="setViewYear(${y+1})" aria-label="Next year"${y >= ys[0] ? ' disabled' : ''}><i class="ti ti-chevron-right"></i></button>`;
+}
+function paintYearNavs() { const h = yearNavHTML(); document.querySelectorAll('.yr-nav').forEach(e => { e.innerHTML = h; }); }
+function yearWords(y) { return y === curYear() ? 'this year' : 'in ' + y; }
+// Money by the day it ARRIVED, for anyone who files that way. Everything else here goes by
+// the invoice's own date, so work billed in December and paid in January lands in the year
+// before. A linked cost that was passed through is taken out in proportion to what was paid.
+function revenueByPaidDate(yr, idx) {
+  return (cache.invoices||[]).reduce((s, i) => {
+    const settled = effectiveStatus(i) === 'paid', total = parseFloat(i.total)||0;
+    const paid = (parseFloat(i.amount_paid)||0) || (settled ? total : 0);
+    if (!paid || i.status === 'draft' || String(i.paid_date || i.date || '').slice(0,4) !== String(yr)) return s;
+    return s + paid - (idx.get(i.id)||0) * (total > 0 ? Math.min(1, paid / total) : 0);
+  }, 0);
+}
+
 function renderDashboard() {
   updateTopbarLogo();
-  const now = new Date(); const yr = now.getFullYear();
+  const yr = viewYear();
+  paintYearNavs();
+  document.getElementById('stat-profit-lbl').textContent = 'Net profit ' + yearWords(yr);
   const reimbIdx = reimbursedByInvoice();
   const revenue = cache.invoices.filter(i=>effectiveStatus(i)==='paid'&&parseDate(i.date).getFullYear()===yr).reduce((s,i)=>s+invoiceRevenue(i,reimbIdx),0);
   const expenses = cache.expenses.filter(e=>!e.reimbursed&&parseDate(e.date).getFullYear()===yr).reduce((s,e)=>s+parseFloat(e.amount||0),0);
@@ -3999,6 +4041,8 @@ function renderDashboard() {
   // class) and nothing that calls renderDashboard() redraws it — so paying an invoice
   // with the calendar open left a stale chip sitting on its old due date.
   if (calendarOpen()) renderCalendar();
+  const rep = document.getElementById('reports-body');
+  if (rep && rep.style.display !== 'none') renderReport(currentReport);   // an open P&L follows the year and the records
   // Reports render on demand when the collapsible card is opened (see toggleReports)
 }
 
@@ -4048,9 +4092,10 @@ function smoothLine(pts){
 function drawCashFlow(){
   const host = document.getElementById('cashflow-chart');
   if (!host) return;
-  const now = new Date();
+  // The last six months, or all twelve of a past year.
+  const past = viewYear() !== curYear(), now = past ? new Date(viewYear(), 11, 1) : new Date();
   const months = [];
-  for (let i=5;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push({y:d.getFullYear(),m:d.getMonth(),label:d.toLocaleDateString('en-US',{month:'short'})}); }
+  for (let i=past?11:5;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push({y:d.getFullYear(),m:d.getMonth(),label:d.toLocaleDateString('en-US',{month:'short'})}); }
   const reimbIdx = reimbursedByInvoice();   // built once, not per invoice per month
   const data = months.map(mo=>({
     label: mo.label,
@@ -4089,7 +4134,7 @@ function drawCashFlow(){
   const band = (x1-x0)/Math.max(1,data.length-1);
   const hits = data.map((d,i)=>`<rect class="ac-hit" data-i="${i}" x="${xAt(i)-band/2}" y="${yTop-8}" width="${band}" height="${yBot-yTop+16}"/>`).join('');
 
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Six-month income versus expenses">
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Income versus expenses, ${past ? viewYear() : 'last six months'}">
     <defs>
       <linearGradient id="incGrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="var(--green)" stop-opacity=".22"/>
@@ -4157,10 +4202,12 @@ function toggleCatRow(el){ el.classList.toggle('open'); }
 function renderCategoryBreakdown(){
   const host = document.getElementById('cat-breakdown');
   if (!host) return;
-  const now = new Date();
+  const now = new Date(), yr = viewYear(), past = yr !== curYear();
+  const period = past ? 'year' : _catPeriod;   // "this month" means nothing in a past year
+  document.getElementById('cat-period').style.display = past ? 'none' : '';
   const inPeriod = (e) => {
     const d = parseDate(e.date);
-    if (_catPeriod==='year') return d.getFullYear()===now.getFullYear();
+    if (period==='year') return d.getFullYear()===yr;
     return d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear();
   };
   // Keep each category's own expenses so a row can expand to show what's in it.
@@ -4177,7 +4224,7 @@ function renderCategoryBreakdown(){
   const total = entries.reduce((s,e)=>s+e.val,0);
 
   if (!total){
-    host.innerHTML = `<div class="empty" style="padding:2.25rem 1rem"><i class="ti ti-chart-donut-3"></i><p>No spending ${_catPeriod==='year'?'this year':'this month'} yet</p></div>`;
+    host.innerHTML = `<div class="empty" style="padding:2.25rem 1rem"><i class="ti ti-chart-donut-3"></i><p>${past?'No spending in '+yr:'No spending '+(period==='year'?'this year':'this month')+' yet'}</p></div>`;
     return;
   }
   // Collapse a long tail into "Everything else" so the donut/legend stay legible;
@@ -4210,7 +4257,7 @@ function renderCategoryBreakdown(){
     </svg>
     <div class="donut-center">
       <div class="donut-total">${fmt(total)}</div>
-      <div class="donut-cap">${_catPeriod==='year'?'This year':'This month'}</div>
+      <div class="donut-cap">${past?yr:period==='year'?'This year':'This month'}</div>
     </div>
   </div>`;
 
@@ -4280,7 +4327,7 @@ let _liveTax = null;          // { key, r } cached live engine result
 let _taxFetchKey = null;      // key of an in-flight /tax-estimate call
 let _taxFailedKey = null;     // key whose last fetch failed (blocks auto-retry loops)
 let _taxDebounce = null;      // debounce timer for modal-driven refetches
-function taxKey(profit, s) { return [Math.round(Math.max(0, profit||0)), s.filing, s.state, s.other].join('|'); }
+function taxKey(profit, s) { return [Math.round(Math.max(0, profit||0)), s.filing, s.state, s.other, viewYear()].join('|'); }
 function liveTaxFor(s) { return (_liveTax && _liveTax.key === taxKey(_taxProfit, s)) ? _liveTax.r : null; }
 function taxModalOpen() { const m = document.getElementById('modal-tax'); return m && m.classList.contains('open'); }
 
@@ -4322,6 +4369,7 @@ async function ensureLiveTax() {
 }
 // POST the inputs to the Worker, which proxies PolicyEngine. Null on any failure.
 async function fetchLiveTax(profit, s) {
+  const year = viewYear();   // read before the first await: the owner can change it meanwhile
   try {
     const { data: sess } = await sb.auth.getSession();
     const token = sess && sess.session && sess.session.access_token;
@@ -4329,7 +4377,7 @@ async function fetchLiveTax(profit, s) {
     const res = await fetch('/tax-estimate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ profit: Math.max(0, profit||0), filing: s.filing, state: s.state, other: s.other }),
+      body: JSON.stringify({ profit: Math.max(0, profit||0), filing: s.filing, state: s.state, other: s.other, year }),
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok || !d.ok) return null;
@@ -4380,7 +4428,7 @@ function renderTaxBreakdown() {
   const row = (label,sub,val)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2)">${label}${sub?`<div style="font-size:11px;color:var(--text3);">${sub}</div>`:''}</span><span style="font-family:inherit;white-space:nowrap">${fmt(val)}</span></div>`;
   let h = '';
   if (live) {
-    h += `<div style="font-size:11px;color:var(--text3);margin-bottom:.5rem">On YTD net profit of <b style="color:var(--text2)">${fmt(P)}</b></div>`;
+    h += `<div style="font-size:11px;color:var(--text3);margin-bottom:.5rem">On ${viewYear()} net profit of <b style="color:var(--text2)">${fmt(P)}</b></div>`;
     h += row('Self-employment tax', 'Social Security + Medicare', live.se);
     h += row('Federal income tax', '', live.fed);
     h += row((STATE_TAX[s.state]||'State') + ' income tax', '', live.state);
@@ -6074,7 +6122,7 @@ document.addEventListener('visibilitychange', () => {
 // rounding — matches the Mileage page). Hidden with the Mileage module.
 function renderDashMileage() {
   const el = document.getElementById('stat-miles'); if (!el) return;
-  const yr = today().slice(0,4);
+  const yr = String(viewYear());
   const yearMiles = (cache.trips || [])
     .filter(t => (t.date||'').slice(0,4) === yr)
     .reduce((s,t)=>s+parseFloat(t.total_miles||0),0);
@@ -6086,7 +6134,9 @@ function renderMileage() {
   const all = cache.trips;
   const now = new Date();
   const ym = ymd(now).slice(0,7);
-  const yr = ymd(now).slice(0,4);
+  const yr = String(viewYear());
+  paintYearNavs();
+  document.getElementById('mi-year-lbl').textContent = viewYear() === curYear() ? 'This year' : yr;
   // invoice mileage now lives as linked trips in the log, so just sum the trips
   const monthMiles = all.filter(t=>(t.date||'').slice(0,7)===ym).reduce((s,t)=>s+parseFloat(t.total_miles||0),0);
   const yearMiles = all.filter(t=>(t.date||'').slice(0,4)===yr).reduce((s,t)=>s+parseFloat(t.total_miles||0),0);
@@ -7473,12 +7523,13 @@ function getFilteredExpenses() {
   // explicit From/To range overrides it. "All time" shows every year.
   const scope = lsGet('bk-exp-scope','year');
   if (scope === 'year' && !from && !to) {
-    const y = new Date().getFullYear();
+    const y = viewYear();
     list = list.filter(e => parseDate(e.date).getFullYear() === y);
   }
   return list;
 }
-function setExpScope(s) { lsSet('bk-exp-scope', s); renderExpenses(); }
+// A year, or 'all'. Picking a year moves the other screens to it too.
+function setExpScope(s) { lsSet('bk-exp-scope', s === 'all' ? 'all' : 'year'); if (s !== 'all') setViewYear(s); else renderExpenses(); }
 
 function renderExpenses() {
   const el = document.getElementById('expenses-table');
@@ -7510,14 +7561,14 @@ function renderExpenses() {
     }
   }
   paintFilterBtn('exp', ['exp-cat-filter','exp-from','exp-to','exp-bank-filter']);
-  // Scope toggle: "This year" (matches the Home card) vs "All time". Reflect the
-  // active button, and label the summary with the scope in effect.
+  // Scope: a year (the same one Home shows) or all time. The newest three get a button, plus
+  // whichever is on screen; older ones are reached from Home, the filter, or All time.
   const scope = lsGet('bk-exp-scope','year');
-  const yb = document.getElementById('exp-scope-year'), ab = document.getElementById('exp-scope-all');
-  if (yb) yb.classList.toggle('active', scope==='year');
-  if (ab) ab.classList.toggle('active', scope==='all');
+  const sb2 = document.getElementById('exp-scope');
+  if (sb2) sb2.innerHTML = [...new Set([...dataYears().slice(0,3), viewYear()])].map(y => `<button type="button" class="${scope==='year' && y===viewYear() ? 'active' : ''}" onclick="setExpScope(${y})">${y}</button>`).join('')
+    + `<button type="button" class="${scope==='all' ? 'active' : ''}" onclick="setExpScope('all')">All time</button>`;
   const fromV = document.getElementById('exp-from')?.value || '', toV = document.getElementById('exp-to')?.value || '';
-  const scopeLabel = (fromV || toV) ? 'Filtered' : (scope==='year' ? String(new Date().getFullYear()) : 'All time');
+  const scopeLabel = (fromV || toV) ? 'Filtered' : (scope==='year' ? String(viewYear()) : 'All time');
   // Top summary bar (reflects the current scope/filters): count + total spent, with
   // a reimbursed note. Set in every branch so it clears on empty/no-match states.
   const setExpSummary = (n, tot, reimb) => {
@@ -8399,7 +8450,7 @@ function showReport(r,el) { currentReport=r; document.querySelectorAll('#report-
 
 function renderReport(r) {
   const el=document.getElementById('report-content');
-  const yr=new Date().getFullYear();
+  const yr=viewYear();
   const p = profile || {};
   const esc = escHtml;
   const bizName = esc(p.company||'My Business');
@@ -8419,6 +8470,11 @@ function renderReport(r) {
     // it: label it for what it actually is instead.
     const showInc = !isModuleHidden('invoicing'), showExp = !isModuleHidden('expenses');
     const totalLine = showInc && showExp ? ['NET PROFIT', net] : showInc ? ['TOTAL INCOME', revenue] : ['TOTAL EXPENSES', totalExp];
+    // Only when the two differ: otherwise it's the same number twice.
+    const got = revenueByPaidDate(yr, reimbIdx);
+    const byPaid = showInc && Math.abs(got - revenue) > 0.005 ? `<div class="rsec">BY THE DATE YOU WERE PAID</div>
+      <div class="rrow"><span>Income received in ${yr}</span><span class="mono">${fmt(got)}</span></div>
+      ${showExp?`<div class="rrow bold"><span>Less the same expenses</span><span class="mono">${fmt(got-totalExp)}</span></div>`:''}` : '';
     lastReportHTML = reportDoc(bizName, bizMeta, 'Profit &amp; Loss Statement', String(yr), `
       ${showInc?`<div class="rsec">INCOME</div>
       <div class="rrow"><span>Revenue (paid invoices)</span><span class="mono">${fmt(revenue)}</span></div>`:''}
@@ -8426,9 +8482,10 @@ function renderReport(r) {
       ${Object.entries(cats).map(([k,v])=>`<div class="rrow sub"><span>${esc(k)}</span><span class="mono">${fmt(v)}</span></div>`).join('')||'<div class="rrow sub"><span>No expenses</span><span class="mono">$0.00</span></div>'}
       <div class="rrow bold"><span>Total Expenses</span><span class="mono">${fmt(totalExp)}</span></div>`:''}
       <div class="rtotal"><span>${totalLine[0]}</span><span class="mono">${fmt(totalLine[1])}</span></div>
+      ${byPaid}
     `);
     lastReportTitle = (showInc && showExp ? 'Profit and Loss ' : showInc ? 'Income ' : 'Expenses ')+yr;
-    el.innerHTML = reportScreen((showInc && showExp ? 'Profit & Loss' : showInc ? 'Income' : 'Expenses')+' — '+yr);
+    el.innerHTML = `<div class="yr-row" style="max-width:840px;margin:.4rem auto 0;padding:0 1rem"><span>Report year</span><div class="st-year yr-nav">${yearNavHTML()}</div></div>` + reportScreen((showInc && showExp ? 'Profit & Loss' : showInc ? 'Income' : 'Expenses')+' — '+yr);
   } else if (r==='exp') {
     const cats={};cache.expenses.filter(e=>!e.reimbursed).forEach(e=>{cats[e.category]=(cats[e.category]||0)+parseFloat(e.amount||0);});
     const sorted=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
@@ -8505,13 +8562,13 @@ function reportScreen(title) {
 function reportDoc(bizName, bizMeta, title, period, bodyHTML, showLogo) {
   if (showLogo === undefined) showLogo = profile.report_logo !== false;
   return `<div id="report-print-area" style="background:#fff;color:#1a1a1a;padding:1.25rem;font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;line-height:1.5">
-    <div style="display:flex;justify-content:space-between;gap:1.5rem;border-bottom:2px solid #1a1a1a;padding-bottom:1rem;margin-bottom:1.25rem">
-      <div style="min-width:0">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:.75rem 1.5rem;border-bottom:2px solid #1a1a1a;padding-bottom:1rem;margin-bottom:1.25rem">
+      <div style="flex:1 1 220px;min-width:0">
         ${(profile.logo && showLogo)?`<img src="${profile.logo}" alt="logo" style="max-height:52px;max-width:200px;margin-bottom:.5rem;display:block">`:''}
         <div style="font-weight:700;font-size:16px;line-height:1.3">${bizName}</div>
         <div style="font-size:12px;color:#444;margin-top:.35rem;line-height:1.6">${bizMeta}</div>
       </div>
-      <div style="text-align:right;flex-shrink:0">
+      <div style="text-align:right;flex-shrink:0;margin-left:auto">
         <div style="font-size:20px;font-weight:800;letter-spacing:.5px">${title}</div>
         <div style="font-size:12px;color:#444;margin-top:.35rem">${period}</div>
       </div>
@@ -10949,20 +11006,25 @@ async function removePaycheckRec(fp) {
 
 // ====== OWNER ACTIVITY (equity transactions — contributions in, draws out) ======
 // One-line summary strip: money in, money out, net taken out.
-function renderOwnerTxStats(rows) {
+// One year at a time, with that year's profit beside it: an all-years total next to Home's
+// one-year profit read as "I took out more than I made".
+function renderOwnerTxStats(rows, any) {
   const el = document.getElementById('owner-tx-stats'); if (!el) return;
-  const head = document.getElementById('owner-tx-sum'); if (head) head.textContent = rows.length ? '' : 'None yet';
-  if (!rows.length) { el.innerHTML = ''; return; }
+  const head = document.getElementById('owner-tx-sum'); if (head) head.textContent = any ? '' : 'None yet';
+  if (!any) { el.innerHTML = ''; return; }
+  const yr = viewYear(), idx = reimbursedByInvoice(), inYr = x => String(x.date||'').slice(0,4)===String(yr);
+  const profit = (cache.invoices||[]).filter(i=>effectiveStatus(i)==='paid'&&inYr(i)).reduce((s,i)=>s+invoiceRevenue(i,idx),0)
+    - (cache.expenses||[]).filter(e=>!e.reimbursed&&inYr(e)).reduce((s,e)=>s+(parseFloat(e.amount)||0),0);
   const sum = k => rows.filter(r=>(r.kind==='contribution')===(k==='contribution')).reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
   const contrib = sum('contribution');
   const draws = sum('draw');
   const net = draws - contrib;   // how much you took out, net of what you put in
-  if (head) head.textContent = fmt(Math.abs(net)) + (net < 0 ? ' put in' : ' taken out');
+  if (head) head.textContent = fmt(Math.abs(net)) + (net < 0 ? ' put in ' : ' taken out ') + yearWords(yr);
   const cell = (label, val, color) => `<span style="display:inline-flex;align-items:baseline;gap:.35rem;white-space:nowrap">
     <span style="font-size:11px;font-family:inherit;color:var(--text3)">${label}</span>
     <span style="font-family:inherit;font-size:13px;font-weight:700;color:${color}">${fmt(val)}</span></span>`;
-  el.innerHTML = `<div style="display:flex;gap:1.1rem;flex-wrap:wrap;padding:.6rem 0 .1rem;border-bottom:1px solid var(--border)">
-    ${cell('In', contrib, 'var(--green)')}${cell('Out', draws, 'var(--red)')}${cell('Net to you', net, 'var(--text2)')}
+  el.innerHTML = `<div class="yr-row" style="margin:0"><span>Totals for the year</span><div class="st-year yr-nav">${yearNavHTML()}</div></div><div style="display:flex;gap:.4rem 1.1rem;flex-wrap:wrap;padding:.2rem 0 .6rem;border-bottom:1px solid var(--border)">
+    ${cell('In', contrib, 'var(--green)')}${cell('Out', draws, 'var(--red)')}${cell('Net to you', net, 'var(--text2)')}${isModuleHidden('invoicing')||isModuleHidden('expenses') ? '' : cell('Profit', profit, 'var(--text2)')}
   </div>`;
 }
 
@@ -10972,8 +11034,10 @@ function renderOwnerTxStats(rows) {
 let _ownerTxShowAll = false;
 function renderOwnerTx() {
   const el = document.getElementById('owner-tx-table'); if (!el) return;
-  const rows = (cache.owner_transactions||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  renderOwnerTxStats(rows);
+  const every = cache.owner_transactions||[], yr = viewYear();
+  const rows = every.filter(r=>String(r.date||'').slice(0,4)===String(yr)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  renderOwnerTxStats(rows, every.length);
+  if (!rows.length && every.length) { el.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:.8rem 0 .2rem;text-align:center">Nothing ${yearWords(yr)}.</div>`; return; }
   if (!rows.length) { el.innerHTML = `<div style="color:var(--text3);font-size:12px;padding:.6rem 0 .2rem;text-align:center">Nothing yet — add it here when you move money between business and personal.</div>`; return; }
   const acctName = id => (cache.accounts.find(a=>a.id===id)||{}).name || '';
   const shown = _ownerTxShowAll ? rows : rows.slice(0, 6);

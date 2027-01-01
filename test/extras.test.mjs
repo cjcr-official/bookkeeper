@@ -123,5 +123,30 @@ await test('the debug file accounts for every cent between the bank and the book
   assert.ok(!/123456789012/.test(out) && /…9012/.test(out), 'an account number must not be written out whole');
 });
 
+await test('a past year can be opened, and nothing later than this one', () => {
+  let drawn = 0;
+  const mk = (cache, today) => new Function('cache', 'today', 'rerenderCurrentView', 'renderOwnerTx', `let currentPage='dashboard', _viewYear=null;${['curYear', 'viewYear', 'dataYears', 'setViewYear', 'yearNavHTML', 'yearWords'].map(extract).join('\n')};return {viewYear,dataYears,setViewYear,yearNavHTML,yearWords}`)(cache, today, () => drawn++, () => {});
+  const f = mk({ invoices: [{ date: '2025-12-31' }, { date: null }], expenses: [{ date: '0202-01-01' }], trips: [], owner_transactions: [] }, () => '2027-01-01');
+  assert.deepEqual(f.dataYears(), [2027, 2026, 2025]); assert.equal(f.viewYear(), 2027);
+  f.setViewYear(2026); assert.equal(f.viewYear(), 2026); assert.equal(drawn, 1); assert.equal(f.yearWords(2026), 'in 2026');
+  f.setViewYear(2028); assert.equal(f.viewYear(), 2027); assert.match(f.yearNavHTML(), /aria-label="Next year" disabled/);
+  assert.equal(mk({}, () => '2027-01-01').yearNavHTML(), '', 'one year needs no switcher');
+});
+await test('income by paid date counts the year the money came in', () => {
+  const cache = { expenses: [], invoices: [
+    { id: 'a', date: '2025-12-31', paid_date: '2026-01-06', status: 'paid', total: 500, amount_paid: 500 },
+    { id: 'b', date: '2026-06-01', paid_date: '2026-06-02', status: 'paid', total: 200, amount_paid: 200 },
+    { id: 'c', date: '2026-07-01', paid_date: '2026-07-02', status: 'sent', total: 100, amount_paid: 50 },
+    { id: 'd', date: '2026-08-01', status: 'draft', total: 900, amount_paid: 0 }, { id: 'e', date: '2026-09-01', status: 'paid', total: 70, amount_paid: 0 },
+    { id: 'f', date: '2026-12-31', paid_date: '2027-01-02', status: 'paid', total: 40, amount_paid: 40 }] };
+  const f = load(['revenueByPaidDate', 'effectiveStatus', 'isEstimate'], { cache, today });
+  assert.equal(f.revenueByPaidDate(2026, new Map([['b', 99.99], ['c', 20]])), 500 + 100.01 + 40 + 70);
+  assert.equal(f.revenueByPaidDate(2025, new Map()), 0);
+});
+await test('no yearly total is tied to the calendar year', () => {
+  for (const fn of ['renderDashboard', 'renderDashMileage', 'renderMileage', 'getFilteredExpenses', 'renderReport', 'renderOwnerTx', 'renderOwnerTxStats'])
+    assert.ok(!/new Date\(\)\.getFullYear|now\.getFullYear/.test(extract(fn)) && /viewYear\(\)/.test(extract(fn)), fn + ' must use viewYear()');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
