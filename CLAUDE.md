@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **519** (see `version.json` — that file is the source of truth).
+Current version: **520** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -667,7 +667,7 @@ stray `}` inside a call passed cleanly). A broken Worker deploys and every endpo
 node --input-type=module --check < worker/push-cron.js
 ```
 
-Seventeen test suites run the SHIPPED code (they extract functions out of `index.html` by
+Eighteen test suites run the SHIPPED code (they extract functions out of `index.html` by
 brace-matching and eval them with stubbed globals — no copy-paste, no build step):
 
 ```bash
@@ -687,6 +687,7 @@ node test/loan.test.mjs        # the amortization engine, against closed-form an
 node test/budget.test.mjs      # paydays, bill months, and what a paid bill actually cost
 node test/time.test.mjs        # Time Clock: a punch belongs to its LOCAL day
 node test/a11y.test.mjs        # tappable divs stay operable through every redraw
+node test/saving.test.mjs      # partial failures, double taps, and what a save may not overwrite
 node test/signup.test.mjs      # nobody registers without an invite — and it fails CLOSED
 node test/plaid.test.mjs       # bank data needs aal2; a token is never dropped before Plaid revokes it
 ```
@@ -817,6 +818,28 @@ moment a second device is most likely to be in use. `manualMatchTagMap` was alre
 pure and only ADDS tags, so it drops straight into `apply(fresh)`. **Every writer of a
 collection column goes through `updateProfileJson` — grep for
 `.upsert({ id: currentUser.id` before adding another.**
+
+`loans.payments` is the same kind of column on another table (fixed v520):
+**`updateLoanPayments(loan, apply)`** is its only writer. It re-reads first and refuses to
+write if it can't.
+
+**Saving rules (v520, `test/saving.test.mjs`).** From an audit that ran every form against
+a database that could fail on purpose:
+1. **A failed write is never a removal.** `syncInvoiceExpenses` listed a row as kept only
+   after its update succeeded, so one dropped update deleted the expense and its receipt.
+   Decide what to delete from what is on the FORM. It and `syncInvoiceTrip` report failures,
+   and `saveInvoice` then stays open, pointing at the saved id, so Save retries.
+2. **A form writes only the fields it shows.** An invoice save leaves a linked expense's
+   method, description and Reimbursed, and its trip's purpose, alone. A deleted customer's
+   name stays on old invoices and trips (`removedClientName`).
+3. **A linked expense moves its invoice's total**, from either side: `saveExpense` calls
+   `recomputeInvoiceTotals` and names the new total in the toast.
+4. **Invoice money is whole cents** (`cents()`), and paid / owing is compared in cents.
+   Choosing Paid with no amount records the full amount, as the Mark paid button does.
+5. **Actions with no button to disable go in the `_inFlight` list**, or two quick taps
+   record twice. Form Save buttons use `withBusy`.
+6. **No false "Saved".** The Budget savers return false and restore the stored value on
+   failure, so check the result. `showToast` won't let a success cover a fresh error.
 
 Scalar settings (`notify_hour`, `logo`, `time_format`, `hourly_rate`,
 `push_subscription`, `hidden_modules`) are a different case: last-write-wins is the
@@ -1148,8 +1171,8 @@ alter table profiles add column if not exists hourly_rate numeric;
 
 -- loans: the Loan tab's saved loans (calculator + payment tracker). Each row is one
 -- loan; rate_steps holds adjustable-rate changes [{month,date,rate}] and payments the
--- recorded actual payments [{id,date,amount,note}] (jsonb, rewritten wholesale on
--- save, same pattern as budget_bills). computeLoan() amortizes it; loanActual()
+-- recorded actual payments [{id,date,amount,note}] (jsonb, written only through
+-- updateLoanPayments). computeLoan() amortizes it; loanActual()
 -- applies the recorded payments to derive the true remaining balance. Loan payment
 -- due dates also surface on the Dashboard calendar + Upcoming card.
 -- PAYING IT OFF (v500): `remaining` is the balance as of the LAST PAYMENT, and paying
@@ -1297,7 +1320,9 @@ minute until the cache refreshes.
   amber=invoice due, cyan=recurring). Tap a day to select; tap again (or the
   + button) to add a job pre-filled with that date. "Repeats monthly" checkbox
   auto-generates 11 future copies on save (dedup by date+title+customer_id);
-  un-checking offers to delete the series.
+  un-checking offers to delete the series. Changing the name, customer or date of one asks
+  whether the later ones change too (v520); topping up from the new details alone put a
+  second event in every month.
 - **Push reminders:** per-job, fires at `remind_minutes` before the job's
   wall-clock time in America/Denver. Worker cron runs every minute; query
   predicate `done=false AND remind_minutes IS NOT NULL AND reminded_at IS NULL`;
@@ -1417,8 +1442,9 @@ minute until the cache refreshes.
   Due when partly paid.
 - **Recurring (invoices/expenses/trips):** `recurring` table; `processRecurring()`
   runs on boot, catches up missed periods, generates invoices as DRAFTS, auto-posts
-  expenses and (v514) logs mileage trips. Keep monthly billing day ≤ 28 (JS month
-  rollover).
+  expenses and (v514) logs mileage trips. `data.day` holds the day the
+  schedule was set for: the 31st lands on a short month's last day, then returns to the
+  31st (`advanceDate`, v520; it used to skip February and stay on the 3rd).
   **`RECUR_KINDS` is the single kind → section table, and every gate reads it.**
   What it replaced was `kind==='invoice' ? invoicing : expenses` — a two-way ternary
   repeated in FIVE places (`processRecurring`, `renderUpcoming`,
