@@ -50,12 +50,6 @@ await test('a reused number is caught, but not against itself', () => {
   const { invoiceNumberClash: c } = load(['invoiceNumberClash'], { cache });
   assert.equal(c(' 2613 ', '').id, '1'); assert.equal(c('2613', '1'), undefined); assert.equal(c('', ''), null); assert.equal(c('9', ''), undefined);
 });
-await test('hours are billed exactly while an invoice line points at them', () => {
-  const { timeBilledOn } = load(['timeBilledOn'], { cache });
-  assert.deepEqual(Object.keys(timeBilledOn()), ['t1']); assert.equal(timeBilledOn().t1.number, '2614');
-  assert.match(extract('invoiceFromTime'), /time_id: t\.id/);
-  assert.match(extract('invoiceFromTime'), /filter\(id => !billed\[id\]\)/);
-});
 await test('only a plain https address becomes a pay button', () => {
   const { cleanPayUrl: c, payOnlineUrl: p } = load(['cleanPayUrl', 'payOnlineUrl']);
   assert.equal(c('buy.stripe.com/a'), 'https://buy.stripe.com/a');

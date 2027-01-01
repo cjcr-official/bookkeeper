@@ -144,7 +144,7 @@ test('memo is not poisoned by a caller mutating the returned array', () => {
   // getHiddenModules() hands back the live memo by design (it is read constantly).
   // toggleModule builds a new array instead of splicing — this pins WHY.
   const m = build();
-  m.setHiddenModulesLS(['loan']);
+  m.setHiddenModulesLS(['budget']);
   const a = m.getHiddenModules();
   const b = m.getHiddenModules();
   ok(a === b, 'expected the same memoized array instance on repeat reads');
@@ -326,14 +326,14 @@ test('every recurring kind maps to a real section — client and Worker agree', 
 // --------------------------------------------- shared surfaces + settings gates
 test('Home\'s calendar surfaces linger while ANY of their sources is on', () => {
   // Events come from Jobs, but the same cards also carry invoice due dates,
-  // recurring runs, budget bills and loan payments — so they use data-module-all.
+  // recurring runs, and budget bills — so they use data-module-all.
   // Each card must list EXACTLY what it draws from: renderUpcoming has no budget-bill
   // rows, so tagging it with `budget` would leave a permanently-empty Upcoming card
   // on Home for someone running Budget on its own.
   const want = {
-    'dash-grp-cal':  'jobs invoicing expenses mileage budget loan',   // header over both cards
-    'dash-card-up':  'jobs invoicing expenses mileage loan',          // renderUpcoming's sources
-    'dash-card-cal': 'jobs invoicing expenses mileage budget loan',   // calItemsByDate's sources
+    'dash-grp-cal':  'jobs invoicing expenses mileage budget',   // header over both cards
+    'dash-card-up':  'jobs invoicing expenses mileage',          // renderUpcoming's sources
+    'dash-card-cal': 'jobs invoicing expenses mileage budget',   // calItemsByDate's sources
   };
   for (const [id, list] of Object.entries(want)) {
     const tag = src.match(new RegExp('<div[^>]*id="' + id + '"[^>]*>'));
@@ -444,8 +444,8 @@ test('customer expenses on an invoice follow the Expenses section', () => {
 
 test('Home explains itself whenever it has nothing to draw', () => {
   ok(/id="dash-all-off"/.test(src), 'no empty state on Home');
-  // NOT "every module is hidden": Time Clock and Bank Statements own a tab and
-  // draw nothing on Home, so running only those left the page blank AND kept the
+  // NOT "every module is hidden": Bank Statements owns a tab and
+  // draws nothing on Home, so running only that left the page blank AND kept the
   // explanation suppressed — the exact failure this card exists to prevent.
   const body = extract('applyModuleVisibility');
   ok(/HOME_MODULES\.every\(id => hid\.includes\(id\)\)/.test(body),
@@ -473,11 +473,9 @@ test('Home explains itself whenever it has nothing to draw', () => {
   };
   const allIds = new Function(`${extractConst('MODULES')} return MODULES.map(m => m.id);`)();
   ok(/Every section is switched off/.test(say(allIds)), 'everything off should say so');
-  const timeOnly = say(allIds.filter(id => id !== 'time'));
-  ok(/Nothing to show on Home/.test(timeOnly), 'a section that draws nothing here is not "every section off"');
-  ok(/Time Clock has its own tab/.test(timeOnly), 'and the card should name it: ' + timeOnly);
-  ok(/Time Clock and Statements have their own tabs/
-    .test(say(allIds.filter(id => id !== 'time' && id !== 'statements'))), 'two of them read naturally');
+  const one = say(allIds.filter(id => id !== 'statements'));
+  ok(/Nothing to show on Home/.test(one), 'a section that draws nothing here is not "every section off"');
+  ok(/Statements has its own tab/.test(one), 'and the card should name it: ' + one);
 });
 
 // --- "Paid from" tags must survive a section being switched off ---------------
@@ -612,7 +610,7 @@ test('a tab, its page title and its Sections row all use the same name', () => {
   const titles = Object.fromEntries([...src.match(/const titles = \{([^}]*)\}/)[1]
     .matchAll(/(\w+):'([^']*)'/g)].map(m => [m[1], m[2]]));
   const nav = [...src.matchAll(/data-page="(\w+)" onclick="showPage[^>]*><i [^>]*><\/i><span>([^<]*)<\/span>/g)];
-  ok(nav.length === 9, 'expected 9 nav tabs, found ' + nav.length);
+  ok(nav.length === 7, 'expected 7 nav tabs, found ' + nav.length);
   for (const [, page, label] of nav) ok(titles[page] === label, `tab "${label}" opens a page titled "${titles[page]}"`);
   for (const m of src.matchAll(/id:'(\w+)',\s*label:'([^']*)'[^\n]*pages:\['(\w+)'\]/g))
     ok(titles[m[3]] === m[2], `section "${m[2]}" vs page title "${titles[m[3]]}"`);

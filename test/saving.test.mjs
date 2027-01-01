@@ -94,24 +94,6 @@ await test('a deleted customer’s name survives; an ordinary unpick does not ke
   assert.equal(w.removedClientName(null, 'customer_name'), '');
 });
 
-await test('a loan payment is added to the server’s list, not this device’s old copy', async () => {
-  const w = world({ loans: [{ id: 'l1', payments: [{ id: 'p1' }] }] }, ['updateLoanPayments']);
-  w.db.rows.loans[0].payments.push({ id: 'phone' });
-  const r = await w.updateLoanPayments(w.cache.loans[0], p => p.concat([{ id: 'here' }]));
-  assert.equal(r.error, null);
-  assert.deepEqual(w.db.rows.loans[0].payments.map(p => p.id), ['p1', 'phone', 'here']);
-  assert.deepEqual(w.cache.loans[0].payments, w.db.rows.loans[0].payments);
-});
-await test('if the loan can’t be read first, nothing is written', async () => {
-  const w = world({ loans: [{ id: 'l1', payments: [{ id: 'p1' }] }] }, ['updateLoanPayments']);
-  w.db.fail = (t, op) => op === 'select';
-  assert.ok((await w.updateLoanPayments(w.cache.loans[0], () => [])).error);
-  assert.equal(w.db.rows.loans[0].payments.length, 1);
-});
-await test('every loan-payment write goes through updateLoanPayments', () => {
-  assert.equal((src.match(/update\(\{ payments:/g) || []).length, 1);
-});
-
 // saveJob reads the form, so it gets one.
 function jobWorld(jobs, form, yes) {
   const els = {}, v = { 'job-id': '', 'job-remind': '', 'job-time': '', 'job-customer': '', 'job-notes': '', ...form };
@@ -154,8 +136,8 @@ await test('two quick taps record once, and the guard lets go after a failure', 
   const win = {}; let runs = 0;
   for (const n of names) win[n] = async () => { runs++; await null; if (runs === 2) throw new Error('x'); };
   new Function('window', block)(win);
-  await Promise.all([win.clockIn(), win.clockIn()]); assert.equal(runs, 1);
-  await assert.rejects(win.clockIn()); await win.clockIn(); assert.equal(runs, 3);
+  await Promise.all([win.bulkDelete(), win.bulkDelete()]); assert.equal(runs, 1);
+  await assert.rejects(win.bulkDelete()); await win.bulkDelete(); assert.equal(runs, 3);
 });
 
 await test('a Budget save that fails says so and puts the screen back', async () => {
