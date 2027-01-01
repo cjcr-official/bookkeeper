@@ -47,7 +47,8 @@ const NEEDED = ['fmt', 'parseDate', 'ymd', 'budDateAt', 'billRecurs', 'billDueDa
   'billPaidFlagAmount',
   'reconBankMap', 'reconBankKey', 'recBankFor', 'manualMatchTagMap', 'reconcileMatch',
   'shiftMonthKey', 'adjMonths', 'accountedFpsOf', 'clearedElsewhereMap',
-  'applyClearedElsewhere', 'claimBeats', 'resolveDoubleClaims', 'txnKey', 'makeTxnRefResolver'];
+  'applyClearedElsewhere', 'claimBeats', 'resolveDoubleClaims', 'txnKey', 'makeTxnRefResolver', 'applyWashes',
+  'washLineInfo', 'stripWashes'];
 
 // --- Sandbox globals the extracted functions close over. ---------------------
 // Tests set `cache` / `profile` per scenario via the returned setters.
@@ -56,7 +57,7 @@ const bodies = NEEDED.map(extract).join('\n\n');
 const factory = new Function(
   'cache', 'profile', 'billPaidMap', 'getBills',
   bodies + '\n\nreturn { reconcileMatch, parseDate, manualMatchTagMap, shiftMonthKey, adjMonths,'
-         + ' accountedFpsOf, clearedElsewhereMap, applyClearedElsewhere, resolveDoubleClaims, txnKey, makeTxnRefResolver };'
+         + ' accountedFpsOf, clearedElsewhereMap, applyClearedElsewhere, resolveDoubleClaims, txnKey, makeTxnRefResolver, applyWashes, washLineInfo, stripWashes };'
 );
 function build() {
   return factory(
@@ -644,6 +645,59 @@ test('callers with a selected bank key the audit grid to it', () => {
     'only the not-configured and no-banks branches may pass null');
   eq(/renderAuditBlock\(_selBank/.test(plaid), true,
     'the connected branch must key the grid to the selected bank');
+});
+
+// ============================================================================
+// 10. WASH (v518): a charge and its refund cancel out without touching the books.
+// ============================================================================
+const CHARGE = { date: '2026-06-28', description: 'AMAZON | MKTP', amount: -40 };
+const REFUND = { date: '2026-06-30', description: 'AMAZON REFUND', amount: 40 };
+// Same wiring as buildPlaidStmt: mark the lines, hand the surviving washes over.
+function washedStmt(api, month, txns, bucket) {
+  const t = txns.slice();
+  const washes = api.applyWashes(t, (bucket[month] || {}).washes, month, bucket, api.makeTxnRefResolver(t));
+  return stmt(month, t, { washes, period_end: month + '-30' });
+}
+
+test('a same-month wash clears both lines and claims no record', api => {
+  // A same-amount expense sits nearby: it must NOT be swallowed by the washed charge.
+  sandbox.cache.expenses = [{ id: 'e1', date: '2026-06-27', amount: 40, vendor: 'Other' }];
+  const w = { id: 'w1', lines: [{ m: '2026-06', k: api.txnKey(CHARGE) }, { m: '2026-06', k: api.txnKey(REFUND) }] };
+  const s = washedStmt(api, '2026-06', [CHARGE, REFUND], { '2026-06': { washes: [w] } });
+  const r = api.reconcileMatch(s, null);
+  eq(r.onBankOnly.length, 0, 'neither line is unexplained');
+  eq(r.washed.length, 1, 'reported as one wash');
+  eq(r.inRecordsOnly.map(x => x.fp), ['e:e1'], 'the unrelated expense stays visible');
+  eq(CHARGE.washId, undefined, 'the shared raw line is not mutated');
+  sandbox.cache.expenses.length = 0;
+  eq(api.reconcileMatch(s, null).passed, true, 'the month passes on the wash alone');
+});
+
+test('a cross-month wash holds on both sides, and breaks on both', api => {
+  const late = { ...REFUND, date: '2026-07-03' };
+  const w = { id: 'w1', lines: [{ m: '2026-06', k: api.txnKey(CHARGE) }, { m: '2026-07', k: api.txnKey(late) }] };
+  const bucket = { '2026-06': { washes: [w] }, '2026-07': { washes: [w] } };
+  const run = (m, t) => api.reconcileMatch(washedStmt(api, m, [t], bucket), null).passed;
+  eq([run('2026-06', CHARGE), run('2026-07', late)], [true, true], 'both months pass');
+  delete bucket['2026-06'];   // June was reset
+  eq(run('2026-07', late), false, 'half a wash must not hide the refund');
+  bucket['2026-06'] = { washes: [w] };
+  api.stripWashes(bucket, new Set(['w1']));
+  eq([bucket['2026-06'].washes, bucket['2026-07'].washes], [[], []], 'undo removes both halves');
+});
+
+test('a wash with a line missing from the pull frees the other', api => {
+  const w = { id: 'w1', lines: [{ m: '2026-06', k: api.txnKey(CHARGE) }, { m: '2026-06', k: api.txnKey(REFUND) }] };
+  const r = api.reconcileMatch(washedStmt(api, '2026-06', [CHARGE], { '2026-06': { washes: [w] } }), null);
+  eq([r.onBankOnly.length, r.passed], [1, false], 'the charge is loud again');
+});
+
+test('washLineInfo survives a pipe in the description', ({ washLineInfo, txnKey }) => {
+  eq(washLineInfo({ k: txnKey(CHARGE) }), { date: '2026-06-28', desc: 'AMAZON | MKTP', amount: -40 }, 'parsed back');
+});
+
+test('the per-month save carries washes', () => {
+  eq(/washes: stmt\.washes/.test(extract('savePlaidRecon')), true, 'or any later match in that month erases them');
 });
 
 console.log('');

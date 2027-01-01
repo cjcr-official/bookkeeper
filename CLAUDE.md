@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **517** (see `version.json` — that file is the source of truth).
+Current version: **518** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -239,6 +239,22 @@ leaving the owner to chase it. `setAuditResult` refuses future months and
 `compHasContent` keeps the re-stamp from painting marks on empty months nobody asked
 about.
 
+**Wash (v518) — a charge and its refund explain each other.** A purchase that was
+refunded is two bank lines with nothing for the books on either side. `washFromTxn`
+(⋯ menu; leads the menu when a counterpart is already in hand) or ticking bank lines
+that net to zero (match bar → Wash, which also covers one charge ↔ several refunds)
+saves `{id, lines:[{m, k:txnKey}]}`. Rules:
+1. **It writes no record.** If the purchase is ALREADY a matched expense, washing would
+   strand that expense in the P&L, so the picker offers `applyReimburseFromTxn` instead.
+2. **The entry is stored under EVERY month it touches** (`plaid_recon[bank][month].washes`,
+   one delta in `commitWash`) since refunds routinely post on a later statement.
+   `applyWashes` honours it only whole: a line missing from the pull, or the other
+   month's half gone, frees the lines again. Never hide half a wash.
+3. Lines carry `washId` rather than an index list, so splits can't shift them;
+   `reconcileMatch` consumes them before Pass 0. `savePlaidRecon` rewrites the month's
+   entry, so it must keep carrying `washes`.
+4. Same account only, same amount ±$0.01. A partial refund is split first, then washed.
+
 Cash records are NOT excluded from matching — this business deposits cash income,
 so a cash-paid invoice hits the bank as a deposit and reconciles like everything
 else (several cash payments deposited together match via the combo pass). A
@@ -286,6 +302,7 @@ which is the question the user is actually answering:
 |---|---|---|
 | **Business** | build an invoice, build an expense, loan payment, owner draw/contribution, reimbursement, gift-card credit, prior-year payment/refund | hits the ledgers and the P&L |
 | **Budget** | bill payment, paycheck | Budget-tab records that NEVER touch the P&L — a bill isn't a business expense, a paycheck isn't revenue; they exist so the account still reconciles |
+| **Cancels out** | wash | bank line ↔ bank line; writes to no books, but IS an answer to "what is this?" |
 | **Tools** | split / rejoin / fix amount | records NOTHING — edits the bank line itself, so it isn't an answer to "what is this?" at all |
 
 Put a new action in the group whose books it writes to; that's the rule, not taste.

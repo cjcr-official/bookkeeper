@@ -1,1 +1,1 @@
-{"version":517,"note":"v517: Bank sync now asks for your two-factor code once per session — the server checks it, not just the app. Disconnecting a bank (or deleting your account) only finishes once Plaid confirms the connection is revoked, so a bank can't be left linked behind your back."}
+{"version":518,"note":"v518: New Wash option on the Statements page. Bought something and got refunded? Tap Record on either bank line and choose Wash: the charge and the refund cancel out and nothing goes in your books. Works even when the refund lands in a different month."}
