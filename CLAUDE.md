@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **530** (see `version.json` — that file is the source of truth).
+Current version: **531** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1045,8 +1045,9 @@ alter table profiles add column if not exists hidden_modules jsonb default '[]':
 -- Source of truth; localStorage bk-expense-cats is now just a local cache.
 alter table profiles add column if not exists expense_categories jsonb;
 -- account_categories: PER-BANK-ACCOUNT category lists (multi-bank). jsonb map
--- {item_id: [categories]}. In the Expense form, picking a Bank account shows ONLY
--- that account's categories: getCategories(itemId) returns the account's own list
+-- {item_id: [categories]}. In the Expense form, picking a Bank account shows
+-- that account's categories first and every other one below them (v531; it used to hide
+-- the rest, which looked like lost categories): getCategories(itemId) returns the account's own list
 -- when set, else falls back to the global expense_categories. Copy-on-write — the
 -- inline "Manage" panel (currentExpBank()-scoped) forks an account's list from the
 -- global default on its first add/remove (saveCategories(arr, itemId)); other
