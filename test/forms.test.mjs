@@ -342,6 +342,43 @@ test('every path that changes a summarised figure repaints the summaries', () =>
   }
 });
 
+// ── Every other form (v536) ──
+test('the trip forms fill in there-and-back miles, not the one-way figure', () => {
+  // The box says "there and back" and the customer holds one way, so picking a customer
+  // used to log half of every drive.
+  eq(new Function(extract('roundTripMiles') + '; return roundTripMiles({ miles: 12.25 });')(), 24.5);
+  for (const fn of ['onTripClientChange', 'onRecurTripClientChange'])
+    ok(/value = roundTripMiles\(c\)/.test(extract(fn)), fn + ' fills in the one-way miles');
+});
+test('a recurring invoice due the same day is not pushed out to 30', () => {
+  const f = new Function(extract('dueDaysOr30') + '; return dueDaysOr30;')();
+  eq([f('0'), f('14'), f(''), f('x')].join(), '0,14,30,30');
+  ok(!/due_days\)?\s*\|\|\s*30/.test(src), 'a 0 falls through to 30 again');
+});
+test('a schedule nobody named still has a name', () => {
+  const f = new Function('cache', 'recurMeta', extract('recurAutoLabel') + '; return recurAutoLabel;')(
+    { customers: [{ id: 'c', name: 'Acme' }] }, () => ({ single: 'Recurring trip' }));
+  eq([f('expense', { vendor: 'Adobe' }), f('invoice', { customer_id: 'c' }), f('trip', {})].join(), 'Adobe,Acme,Recurring trip');
+});
+test('an event reminder needs a time to count back from', () => {
+  ok(/remind_minutes != null && !row\.time/.test(extract('saveJob')));
+});
+test('every optional date can be emptied again', () => {
+  // REPORTED: "it allows me to add a date but not remove that date".
+  for (const id of ['inv-due', 'inv-paid-date', 'job-time'])
+    ok(new RegExp('<span class="dt"><input id="' + id + '"[^>]*><button[^>]*clearDate').test(src), id + ' has no way back to blank');
+  for (const fn of ['renderInvLines', 'renderInvExpenses']) ok(/clearDate\(this\)/.test(extract(fn)), fn);
+  const lines = [{ date: '2027-01-02' }], exps = [{ date: '2027-01-03' }];
+  new Function('editingInvLines', 'editingInvExpenses', 'renderInvLines', 'renderInvExpenses',
+    'let _invLineDates = true;' + extract('toggleInvLineDates') + ';toggleInvLineDates()')(lines, exps, () => {}, () => {});
+  eq(lines[0].date + exps[0].date, '', 'a hidden date would still print');
+});
+test('a folded row on the other forms says what it holds', () => {
+  const ids = [...src.matchAll(/class="form-fold flat" id="((?:exp|cust|job|bill|pay|recur)fold-\w+)"/g)].map(m => m[1]);
+  ok(ids.length >= 9, 'folds went missing: ' + ids);
+  for (const id of ids) ok(src.includes('id="' + id + '-sum"') && (extract('paintFormFolds') + extract('updateExpFold')).includes(id), id + ' never says what it holds');
+});
+
 // --- a computed figure must not wear an editable field's clothes ---------------
 test('the recurring-trip form has exactly one typeable miles box', () => {
   // REPORTED FROM THE FIELD: "Need to be able to input mileage. It's not allowing me

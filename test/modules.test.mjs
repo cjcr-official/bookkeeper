@@ -578,7 +578,7 @@ test('a trip can be saved with no client and no expense', () => {
 test('the trip link fields follow their own sections', () => {
   // Client belongs to Invoices, Linked Expense to Expenses — each hides with its
   // own section, and the row only disappears entirely when BOTH are off.
-  ok(/id="trip-client"/.test(src) && /data-module="invoicing"><label>Client/.test(src),
+  ok(/id="trip-client"/.test(src) && /data-module="invoicing"><label>Customer/.test(src),
     'trip-client group is not gated on the invoicing module');
   ok(/data-module="expenses"><label>Linked expense/.test(src),
     'trip-expense group is not gated on the expenses module');

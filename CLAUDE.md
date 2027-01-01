@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **535** (see `version.json` — that file is the source of truth).
+Current version: **536** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1461,6 +1461,19 @@ minute until the cache refreshes.
   6. Date boxes on items stay hidden until asked for or used (`_invLineDates`). Customer expenses
      sit under the items, above the total. Blank items aren't saved. "+ New customer" is in the
      customer list (`pickInvCustomer`). Item rows are one grid for phone and desktop (`.il-row`).
+- **Every form (v536).** The invoice treatment, on expense, customer, trip, event, bill, owner
+  activity, recurring, pay schedule. Pinned by `test/forms.test.mjs`:
+  1. What you always type is at the top; the rest is a `.form-fold.flat` whose closed row says what
+     it holds. `paintFormFolds()` writes all those summaries, from one listener on any edit inside a
+     `.modal` and from each `open*Modal`. Code that sets a field after opening calls it too.
+  2. **An optional date or time is wrapped in `.dt` with a clear button** (`clearDate`). iPhone's
+     picker has no dependable way back to blank. "Remove item dates" on an invoice empties them
+     all: a hidden date would still print.
+  3. An event reminder needs a time; without one it counted back from midnight.
+  4. A schedule nobody named is called after its vendor, service or purpose (`recurAutoLabel`), and
+     the name box stays blank so it keeps following. 0 days until due is a real answer
+     (`dueDaysOr30`).
+  5. Checkbox rows are `.ck`, two-way choices are `.form-seg`, hints are `.il-hint`. No "(optional)".
 - **Payments:** `amount_paid`/`paid_date`/`payment_method`; partial payments;
   `balanceDue(inv)` and `effectiveStatus(inv)` (fully-paid → paid; past-due →
   overdue). Outstanding = sum of balances (excl. drafts). PDF shows Paid/Balance
@@ -1568,12 +1581,9 @@ minute until the cache refreshes.
   is built from a trip that exists. Miles are the only requirement, matching
   `saveTrip` — a client link is the same optional convenience it is there, and
   demanding one would make recurring mileage unusable for anyone running Mileage
-  alone. The client picker prefills the customer's saved **one-way** figure into the
-  miles field, identical to the Log Trip form (the same customer must not produce two
-  different numbers depending on which form you opened) — and because this schedule
-  then repeats that figure unattended, `paintRecurTripHint()` spells out BOTH the
-  one-way and the round-trip distance, so a half-length trip gets caught before it
-  becomes twelve of them. Home's Upcoming card and the month calendar now draw
+  alone. Picking a customer on either
+  trip form fills in `roundTripMiles(c)`, one-way × 2, because the box is there-and-back (v536;
+  it used to fill in the one-way figure and log half the drive). Home's Upcoming card and the month calendar now draw
   recurring trips, which is why both carry `mileage` in their `data-module-all` lists.
   **The running total is a LINE OF TEXT, never a readonly `<input>` (v515).** It
   shipped as a boxed "Total Miles" field styled exactly like the two editable boxes
@@ -1582,9 +1592,8 @@ minute until the cache refreshes.
   to "mileage", silently refusing focus. iOS shows no keyboard for a readonly input,
   so tapping it is indistinguishable from the app being broken; that is exactly what
   the owner hit ("Need to be able to input mileage. It's not allowing me to"), while
-  the miles field beside it was working the whole time. `calcRecurTripMiles()` paints
-  `Logs <b>24.50 mi</b> each time` instead — which also says what the schedule will
-  DO with the figure, where a box labelled "Total Miles" only restated it. **One
+  the miles field beside it was working the whole time. `calcRecurTripMiles()` paints a
+  `Logs <b>24.50 mi</b> each time` line instead (since v536 only when there is more than one trip). **One
   typeable miles box, and nothing else on the form that looks typeable**;
   `test/forms.test.mjs` fails on any `readonly`/`disabled` input in **either** mileage
   form — the owner then asked for the two to match (v516), which spent the carve-out
@@ -1660,7 +1669,7 @@ minute until the cache refreshes.
      `--text3` in every dark theme, which flattened every screen.
   3. **Row buttons are quiet.** `.m-card-actions` and `.btn-sm.btn-danger` are neutral
      until pressed. Red at rest means money out or overdue. A form footer's Delete is
-     full size and stays red.
+     a red bin icon on every form, with an `aria-label`.
   4. **Labels are ordinary sentences**; an explanation after one is lighter, not smaller caps.
   5. **Don't say it twice.** No group header over a single card of the same name (Home's
      groups are Schedule and Money), no zero tax line on the invoice form.
