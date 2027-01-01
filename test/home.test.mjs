@@ -178,5 +178,10 @@ test('the chevron stays visible on a folded card', () => {
   ok(/:not\(\.dash-chev\)/.test(rule[0]), 'the chevron must be exempt: ' + rule[0]);
 });
 
+test('the tax estimate is gone, from the page and the Worker', () => {
+  const worker = readFileSync(join(__dirname, '..', 'worker', 'push-cron.js'), 'utf8');
+  if (/tax-estimate|policyengine|openTaxModal|renderTaxCard|modal-tax/i.test(src + worker)) throw new Error('a piece of the tax feature is still here');
+});
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

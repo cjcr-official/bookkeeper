@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **527** (see `version.json` — that file is the source of truth).
+Current version: **528** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -967,13 +967,10 @@ its own:
   overwrites mileage on every INVOICE and recreates their trips, so it's built
   conditionally in `showPage`'s `actions` map and drops out with `invoicing`. Log Trip
   stays; Mileage stands alone. Check the `actions` map when you add a bulk action.
-- **Switched off should also cost nothing.** Two per-render network calls were
-  firing for hidden UI: `ensurePlaidBanks()` (fire-and-forget from `loadAllData`,
+- **Switched off should also cost nothing.** `ensurePlaidBanks()` (fire-and-forget from `loadAllData`,
   feeding "Paid from" pickers that `reconBankChoices()` already hides) now returns
   early when `statements` is off — **before** the `_plaidBanksPromise` memo, so
-  switching Statements back on mid-session can still fetch for real — and
-  `renderTaxCard()` skips `ensureLiveTax()` (a POST to `/tax-estimate` → PolicyEngine)
-  when `invoicing` is off, since the Tax card is the only way into that modal.
+  switching Statements back on mid-session can still fetch for real.
 - **Settings → Notifications follows everything that can push** — recurring items
   (`invoicing`/`expenses`) and events (`jobs`), so the nav button and panel carry
   `data-module-all="invoicing expenses jobs"`. Inside it, the morning-reminder-time
@@ -1307,8 +1304,8 @@ minute until the cache refreshes.
   page you were on, so retrying from Invoices reloaded the data and left the empty
   list sitting there. It calls `rerenderCurrentView()` now.) `test/home.test.mjs`
   pins this.
-- **One year, everywhere (v526):** `viewYear()` is the year Home, Expenses, Mileage, the P&L,
-  the tax estimate and Owner activity all show; `setViewYear` changes it for all of them and it
+- **One year, everywhere (v526):** `viewYear()` is the year Home, Expenses, Mileage, the P&L
+  and Owner activity all show; `setViewYear` changes it for all of them and it
   goes back to the current year on the next launch. **Never read `new Date().getFullYear()` for a
   total**: on Jan 1 that made the year just finished unreachable and unprintable. `.yr-nav` is
   the ‹ 2026 › control (`paintYearNavs`), blank while there is only one year. Statements' months
@@ -1320,6 +1317,8 @@ minute until the cache refreshes.
   matcher then treats it like a record on another bank. So **a `recon_bank` value is not always
   an item_id**: check `giftIdOf()` before using one as a bank. What's left is derived
   (`giftLeft`), never stored. A purchase split between card and bank is two expenses.
+- **The tax estimate was removed in v528 at the owner's request** (Home tile, its modal, and the
+  Worker's `/tax-estimate`). Don't bring it back. `invoices.tax` is unrelated and stays.
 - **Jobs / Calendar:** its own switchable section (`jobs`, no nav tab — see
   Sections). Add jobs (title + date + optional time + optional
   customer link + optional `remind_minutes` push reminder). The Calendar card

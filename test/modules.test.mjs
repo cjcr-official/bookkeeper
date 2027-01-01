@@ -379,16 +379,6 @@ test('a topbar action never writes into a switched-off section', () => {
   ok(/openTripModal\(\)/.test(body), 'Log Trip must survive — Mileage stands alone');
 });
 
-test('a hidden card does not keep calling out to the network', () => {
-  // The Tax card is data-module="invoicing" and openTaxModal() is only reachable
-  // from it, so with Invoices off every dashboard render was posting to
-  // /tax-estimate (which proxies PolicyEngine) for a card nobody can see.
-  const body = extract('renderTaxCard');
-  ok(/isModuleHidden\('invoicing'\)/.test(body), 'renderTaxCard still fetches with Invoices off');
-  ok(body.indexOf("isModuleHidden('invoicing')") < body.indexOf('ensureLiveTax()'),
-    'the gate must come before the fetch');
-});
-
 test('a section that is off costs nothing at launch', () => {
   // ensurePlaidBanks() runs fire-and-forget from loadAllData on every launch. With
   // Statements off every picker it feeds is hidden, so the round trip is pure waste

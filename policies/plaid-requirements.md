@@ -44,7 +44,7 @@ policy yet (answer honestly; "not applicable, sole operator" is a legitimate ans
 | 16 | Incident management (`inf_sec_incident_management`) | ✅ | ISP §10. |
 | 17 | Network segmentation (`inf_sec_network_segmentation`) | ⚠️ | No network to segment (serverless). Zero-trust per-request auth instead: Access Control §3. |
 | 18 | Security awareness training (`inf_sec_awareness_training`) | ❌ | Not in any policy. No employees. |
-| 19 | Vendor intake & monitoring (`inf_sec_vendor_management`) | ❌ | Vendors are Cloudflare, Supabase, Plaid, GitHub, PolicyEngine (tax estimate — receives profit figures only, no bank data). Not written down. |
+| 19 | Vendor intake & monitoring (`inf_sec_vendor_management`) | ❌ | Vendors are Cloudflare, Supabase, Plaid, GitHub. Not written down. |
 | 20 | Independent audit / pen test (`inf_sec_independent_testing`) | ❌ | None. Answer "No". |
 | 21 | Background checks (`inf_sec_hr_screening`) | ❌ | No employees or contractors — N/A. |
 | 22 | Consumer consent (`privacy_consumer_consent`) | ✅ | The user starts every bank link; Plaid Link shows its own consent pane; `privacy.html` explains it and links Plaid's End User Privacy Policy. |
