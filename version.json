@@ -1,1 +1,1 @@
-{"version": 529, "note": "v529: Safer on weak signal. The app says when something didn't load, and a failed save can't lose a receipt."}
+{"version": 530, "note": "v530: Categories you add now show when you edit several expenses at once."}

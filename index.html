@@ -7208,7 +7208,7 @@ function bulkFieldRow(label, inner){
 }
 function bulkExpFieldsHTML(){
   const multiBank = !!reconBankChoices().length;   // Statements off → no Paid-from row
-  const cats = getCategories();   // global list for the bulk picker
+  const cats = allCategories();   // the selection can span bank accounts
   return bulkFieldRow('Category',
       `<select id="bulk-exp-category"><option value="">— Leave unchanged —</option>${cats.map(c=>`<option>${escHtml(c)}</option>`).join('')}</select>`)
     + bulkFieldRow('Payment method',
@@ -7475,6 +7475,16 @@ function getCategories(itemId) {
   if (profile && Array.isArray(profile.expense_categories) && profile.expense_categories.length) return profile.expense_categories.slice();
   try { const s = lsGet('bk-expense-cats'); if (s) { const a = JSON.parse(s); if (Array.isArray(a) && a.length) return a; } } catch(e){}
   return DEFAULT_CATS.slice();
+}
+// Every category the user has, the general list first and then what each bank account
+// added. For a form with no single bank account behind it: a category added with an
+// account picked lives only in that account's list, so the general one never shows it.
+function allCategories() {
+  const seen = new Set();
+  return [getCategories(), ...Object.values(accountCatMap())].flat().filter(c => {
+    const k = String(c || '').trim().toLowerCase();
+    return k && !seen.has(k) && seen.add(k);
+  });
 }
 // Persist to the profile (durable + synced) and cache locally. Fire-and-forget;
 // works in-session even before the DB column migration is run (see CLAUDE.md). Pass
@@ -8204,7 +8214,7 @@ function openRecurEdit(kind, rec) {
   } else {
     expF.style.display='';
     const csel = document.getElementById('recur-exp-category');
-    csel.innerHTML = getCategories().map(c=>`<option>${escHtml(c)}</option>`).join('');
+    csel.innerHTML = allCategories().map(c=>`<option>${escHtml(c)}</option>`).join('');
     selectValuePreserving(csel, d.category||'Other');
     document.getElementById('recur-exp-vendor').value = d.vendor||'';
     document.getElementById('recur-exp-amount').value = d.amount!=null?d.amount:'';
