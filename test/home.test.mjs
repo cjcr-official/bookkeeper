@@ -183,5 +183,18 @@ test('the tax estimate is gone, from the page and the Worker', () => {
   if (/tax-estimate|policyengine|openTaxModal|renderTaxCard|modal-tax/i.test(src + worker)) throw new Error('a piece of the tax feature is still here');
 });
 
+test('Upcoming tells an invoice from an expense at a glance (v534)', () => {
+  const el = { innerHTML: '' };
+  new Function('document', 'cache', 'today', 'ymd', 'isModuleHidden', 'recurHidden', 'recurMeta', 'recurDetail', 'effectiveStatus', 'balanceDue', 'escHtml', 'fmtDayMonth', 'fmt', '_upcomingAll',
+    extract('renderUpcoming') + ';renderUpcoming()')({ getElementById: () => el }, { customers: [], invoices: [{ id: 'i', number: '2701', status: 'sent', due: '2027-01-01' }], jobs: [],
+      recurring: ['invoice', 'expense', 'trip'].map((kind, n) => ({ kind, active: true, next_date: '2027-01-0' + (4 + n), label: kind, data: { amount: 20 } })) },
+    () => '2027-01-02', () => '2027-02-01', () => false, () => false, () => ({ type: 't' }), () => '24.5 mi', () => 'sent', () => 50, s => s, d => d, n => '$' + n, false);
+  const rows = el.innerHTML.split('class="up-row"').slice(1);
+  const look = r => [r.match(/up-ico (\w*)"/)[1], r.match(/class="ti ([\w-]+)/)[1], r.match(/up-amt (\w*)">([^<]*)/).slice(1).join(' ')].join('|');
+  const want = ['in|ti-file-invoice|in +$50', 'in|ti-file-invoice|in +$20', 'out|ti-receipt|out −$20', '|ti-car| 24.5 mi'];
+  rows.forEach((r, n) => ok(look(r) === want[n], look(r)));
+  ok(rows.length === 4, 'four rows');
+});
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);
