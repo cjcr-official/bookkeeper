@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **525** (see `version.json` — that file is the source of truth).
+Current version: **526** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1307,6 +1307,13 @@ minute until the cache refreshes.
   page you were on, so retrying from Invoices reloaded the data and left the empty
   list sitting there. It calls `rerenderCurrentView()` now.) `test/home.test.mjs`
   pins this.
+- **One year, everywhere (v526):** `viewYear()` is the year Home, Expenses, Mileage, the P&L,
+  the tax estimate and Owner activity all show; `setViewYear` changes it for all of them and it
+  goes back to the current year on the next launch. **Never read `new Date().getFullYear()` for a
+  total**: on Jan 1 that made the year just finished unreachable and unprintable. `.yr-nav` is
+  the ‹ 2026 › control (`paintYearNavs`), blank while there is only one year. Statements' months
+  keep their own year. The P&L adds "By the date you were paid" (`revenueByPaidDate`) when it
+  differs from the invoice-date figure; it is only as right as each invoice's paid date.
 - **Jobs / Calendar:** its own switchable section (`jobs`, no nav tab — see
   Sections). Add jobs (title + date + optional time + optional
   customer link + optional `remind_minutes` push reminder). The Calendar card
