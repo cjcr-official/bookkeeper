@@ -7,7 +7,7 @@ business (Case Johnston Computer Repair, LLC). It runs as an installable **iPhon
 — think "lightweight QuickBooks": invoices, customers, expenses, accounts, mileage,
 payments, recurring items, receipts, reports, jobs/calendar, and push reminders.
 
-Current version: **533** (see `version.json` — that file is the source of truth).
+Current version: **534** (see `version.json` — that file is the source of truth).
 
 ---
 
@@ -1673,7 +1673,8 @@ minute until the cache refreshes.
   5. **Don't say it twice.** No group header over a single card of the same name (Home's
      groups are Schedule and Money), no zero tax line on the invoice form.
 
-- **Income is ALWAYS green, expenses red** (charts, amounts, badges). Non-negotiable.
+- **Income is ALWAYS green, expenses red** (charts, amounts, badges). Non-negotiable. Home's
+  Upcoming rows too (v534): the section's own icon, tinted, and a + or − on the amount.
 - **Design layer (v521).** Replaced the v90 "modern revamp" (gradients, glows, frosted
   glass, mono capitals, pill buttons, the scroll "rolodex"). The block is marked
   "DESIGN LAYER (v521)" just before the **first** `</style>`. Rules:

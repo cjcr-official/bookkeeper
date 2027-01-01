@@ -1116,6 +1116,11 @@ td .btn.btn-sm.btn-danger:hover{background:var(--red-bg);color:var(--red)}
 .up-row{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;border-bottom:1px solid var(--border);cursor:pointer}
 #upcoming-list>:last-child{border-bottom:none}
 .up-ico{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--text2);border-radius:9px;flex-shrink:0;font-size:18px}
+.up-ico.in{background:var(--green-bg);color:var(--green)}
+.up-ico.out{background:var(--red-bg);color:var(--red)}
+.up-amt{text-align:right;flex-shrink:0;font-size:14px;font-weight:600}
+.up-amt.in{color:var(--green)}
+.up-amt.out{color:var(--red)}
 .up-ico.late{background:var(--red-bg);color:var(--red)}
 .est-add{margin-bottom:.9rem;justify-content:center}
 .link-row{display:block;width:100%;padding:.8rem 1rem;background:none;border:none;color:var(--accent);font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;text-align:center}
@@ -4330,7 +4335,8 @@ function renderUpcoming() {
       date: r.next_date,
       type: recurMeta(r.kind).type,
       label: r.label || who || '—',
-      icon: r.kind==='trip' ? 'ti-car' : 'ti-repeat',
+      icon: r.kind==='trip' ? 'ti-car' : r.kind==='invoice' ? 'ti-file-invoice' : 'ti-receipt',
+      flow: r.kind==='invoice' ? 'in' : r.kind==='trip' ? '' : 'out',   // money in / money out
       onclick: `openRecurringManager('${r.kind}')`,
       amount: r.kind==='trip' ? 0 : parseFloat(d.amount||0),
       // A trip's worth is MILES, and the right-hand column is money. `note` carries
@@ -4348,6 +4354,7 @@ function renderUpcoming() {
       type: overdue ? 'Overdue invoice' : 'Invoice due',
       label: `#${i.number||''} · ${i.customer_name||'—'}`,
       icon: 'ti-file-invoice',
+      flow: 'in',
       onclick: `editInvoice('${i.id}')`,
       amount: balanceDue(i),
       overdue,
@@ -4378,12 +4385,12 @@ function renderUpcoming() {
   const shown = _upcomingAll ? items : items.slice(0, 5);
   el.innerHTML = shown.map(it => `
     <div class="up-row" onclick="${it.onclick}">
-      <div class="up-ico${it.overdue?' late':''}"><i class="ti ${it.icon}"></i></div>
+      <div class="up-ico ${it.flow||(it.overdue?'late':'')}"><i class="ti ${it.icon}"></i></div>
       <div style="flex:1;min-width:0">
         <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.label)}</div>
         <div style="font-size:12.5px;color:${it.overdue?'var(--red)':'var(--text3)'};margin-top:.1rem">${it.type} · ${fmtDayMonth(it.date)}</div>
       </div>
-      <div style="text-align:right;flex-shrink:0;font-size:14px;font-weight:600">${it.note?esc(it.note):(it.amount>0?fmt(it.amount):'')}</div>
+      <div class="up-amt ${it.flow||''}">${it.note?esc(it.note):(it.amount>0?({in:'+',out:'−'}[it.flow]||'')+fmt(it.amount):'')}</div>
     </div>`).join('') + (items.length > shown.length
       ? `<button type="button" class="link-row" onclick="_upcomingAll=true;renderDashCard('dash-card-up')">Show ${items.length - shown.length} more</button>` : '');
 }
