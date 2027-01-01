@@ -64,6 +64,8 @@ const fakeDocument = sel => ({
 
 function build(sel, categories, bank = '') {
   return new Function('document', 'getCategories', 'currentExpBank', 'escHtml', `
+    const accountCatMap = () => ({});
+    ${extract('allCategories')}
     ${extract('selectValuePreserving')}
     ${extract('renderCategoryOptions')}
     return { selectValuePreserving, renderCategoryOptions };
@@ -471,6 +473,22 @@ test('a category added under one bank account is offered where no account is pic
   if (run({ expense_categories: ['Business'] }, () => null).join() !== 'Business') throw new Error('no account lists should leave the general list alone');
   if (!/allCategories\(\)/.test(extract('bulkExpFieldsHTML'))) throw new Error('bulk edit must use allCategories()');
   if (!/csel\.innerHTML = allCategories\(\)/.test(src)) throw new Error('the repeating expense form must use allCategories()');
+});
+
+test('picking a bank account never hides a category', () => {
+  const draw = (bank, profile) => {
+    const sel = fakeSelect([]);
+    new Function('profile', 'lsGet', 'document', 'currentExpBank', 'escHtml',
+      ['accountCatMap', 'getCategories', 'allCategories', 'selectValuePreserving', 'renderCategoryOptions'].map(extract).join('\n') + '\nrenderCategoryOptions();')
+      (profile, () => null, { getElementById: () => sel }, () => bank, x => x);
+    return sel;
+  };
+  const prof = { expense_categories: ['Business', 'Meal', 'Fuel'], account_categories: { b1: ['Meal', 'business'], b2: ['Parts'] } };
+  const a = draw('b1', prof);
+  if (a.options.map(o => o.value).join() !== 'Meal,business,Fuel,Parts') throw new Error('account picked: ' + a.options.map(o => o.value).join());
+  if (a.value !== 'Meal') throw new Error("a new expense should default to the account's own first category");
+  const any = draw('', prof).options.map(o => o.value).join();
+  if (any !== 'Business,Meal,Fuel,Parts') throw new Error('no account: ' + any);
 });
 
 console.log('');

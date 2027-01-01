@@ -7543,7 +7543,12 @@ function renderCategoryOptions(selected) {
   if (!sel) return;
   const cats = getCategories(currentExpBank());
   const cur = selected || sel.value;
-  sel.innerHTML = cats.map(c=>`<option>${escHtml(c)}</option>`).join('');
+  // The account's own list leads, and everything else follows it. Showing only the account's
+  // list hid any category added elsewhere, which looked like it had been lost.
+  const own = new Set(cats.map(c=>String(c).trim().toLowerCase()));
+  const rest = allCategories().filter(c=>!own.has(c.trim().toLowerCase()));
+  const opts = a => a.map(c=>`<option>${escHtml(c)}</option>`).join('');
+  sel.innerHTML = opts(cats) + (rest.length && currentExpBank() ? `<optgroup label="Other categories">${opts(rest)}</optgroup>` : opts(rest));
   // Falls back to the first category only when there is genuinely nothing to keep
   // (a brand-new expense); an existing category is never dropped for not being in
   // the account's list — switching the Bank account field used to do exactly that.
