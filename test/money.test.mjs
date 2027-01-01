@@ -226,5 +226,11 @@ test('empty notes are not treated as a thank-you (the caller gates on them first
   eq(M.isJustThanks('   '), false);
 });
 
+test('paying what the invoice SAYS settles it, even when the stored total has part-cents', () => {
+  const inv = { status: 'sent', total: 81.6625, amount_paid: 81.66, due: '2026-07-01' };
+  eq(M.effectiveStatus(inv), 'paid'); eq(M.balanceDue(inv), 0);
+  eq(M.effectiveStatus({ ...inv, amount_paid: 81.65 }), 'sent'); eq(M.balanceDue({ ...inv, amount_paid: 81.65 }), 0.01);
+});
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

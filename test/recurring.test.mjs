@@ -71,6 +71,8 @@ function build({ recurring, failOn = 0, todayStr = '2026-04-15', hidden = [], cu
      ${extractConst('RECUR_KINDS')}
      ${extract('recurMeta')}
      ${extract('recurHidden')}
+     ${extract('ymd')}
+     ${extract('addMonths')}
      ${extract('advanceDate')}
      ${'async ' + extract('genOneRecurring')}
      ${'async ' + extract('processRecurring')}
@@ -256,6 +258,19 @@ await atest('one hidden section does not stop the kinds that are still on', asyn
   ], hidden: ['mileage'] });
   await h.processRecurring();
   eq(h.inserted.map(r => r._table), ['expenses'], 'the expense should still post');
+});
+
+await atest('a schedule on the 31st uses each month’s last day and never skips one', async () => {
+  const h = build({ todayStr: '2026-05-31', recurring: [{ id: 'e1', active: true, kind: 'expense', frequency: 'monthly', next_date: '2026-01-31', data: { vendor: 'Rent', amount: 900, day: 31 } }] });
+  await h.processRecurring();
+  eq(h.inserted.map(r => r.date), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31'], 'dates');
+  eq(h.updates[0].next_date, '2026-06-30', 'next');
+});
+
+await atest('a schedule saved before v520 (no day) still never skips a month', async () => {
+  const h = build({ todayStr: '2026-03-01', recurring: [{ id: 'e1', active: true, kind: 'expense', frequency: 'monthly', next_date: '2026-01-31', data: { vendor: 'Rent', amount: 900 } }] });
+  await h.processRecurring();
+  eq(h.inserted.map(r => r.date), ['2026-01-31', '2026-02-28'], 'dates');
 });
 
 console.log('');

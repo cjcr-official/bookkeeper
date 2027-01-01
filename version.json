@@ -1,1 +1,1 @@
-{"version":519,"note":"v519: A clean-up that makes the app easier to read. Everything works the same. Clearer text, one name for each tab, quieter buttons on each row, and expenses show in red on the phone again."}
+{"version": 520, "note": "v520: Saving is safer. A dropped signal can't delete an expense while you save an invoice, double taps don't record twice, renaming a repeating event doesn't duplicate it, and a save that fails now says so."}

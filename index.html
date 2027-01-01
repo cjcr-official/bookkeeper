@@ -2908,12 +2908,16 @@ function reimbursedByInvoice() {
 // (no amount_paid recorded) are treated as settled for backward compatibility.
 function balanceDue(inv) {
   if (inv.status==='paid') return 0;
-  return Math.max(0, parseFloat(inv.total||0) - parseFloat(inv.amount_paid||0));
+  // Whole cents: 1.25 h × $65.33 is $81.6625, printed $81.66 — paying what the invoice
+  // SAYS used to leave a quarter of a cent owing, so it never read as paid.
+  return Math.max(0, Math.round((parseFloat(inv.total||0) - parseFloat(inv.amount_paid||0))*100)/100);
 }
+// Round to whole cents. Everything an invoice stores is a figure someone is asked to pay.
+function cents(n) { return Math.round(((parseFloat(n)||0) + Number.EPSILON)*100)/100; }
 // Display status: fully paid -> paid; past-due unpaid -> overdue; else the saved status.
 function effectiveStatus(inv) {
   const total=parseFloat(inv.total||0), paid=parseFloat(inv.amount_paid||0);
-  if (inv.status==='paid' || (total>0 && paid>=total)) return 'paid';
+  if (inv.status==='paid' || (total>0 && Math.round(paid*100)>=Math.round(total*100))) return 'paid';
   if (inv.status!=='draft' && inv.due && inv.due < today()) return 'overdue';
   return inv.status||'draft';
 }
@@ -2969,8 +2973,14 @@ function statusBadge(s) {
 }
 
 let _toastTimer = null;
+let _lastErrToast = 0;
 function showToast(msg, type='') {
   const t = document.getElementById('toast');
+  // "Saved" must not wipe out the error that came a moment before it. Several saves are
+  // two writes in a row, and when one failed the success message for the other replaced
+  // the only sign of it.
+  if (type !== 'error' && Date.now() - _lastErrToast < 1500) return;
+  _lastErrToast = type === 'error' ? Date.now() : 0;
   // Set the politeness BEFORE the text, so the new message is announced at the right
   // urgency: an error interrupts, a confirmation waits its turn.
   t.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
@@ -4854,6 +4864,7 @@ function openInvoiceModal(inv) {
     document.getElementById('inv-modal-title').textContent = 'Edit Invoice';
     document.getElementById('inv-id').value = inv.id;
     sel.value = inv.customer_id||'';
+    if (removedClientName(inv, 'customer_name')) { sel.options[0].textContent = inv.customer_name + ' (deleted customer)'; sel.value = ''; }
     document.getElementById('inv-number').value = inv.number;
     document.getElementById('inv-date').value = inv.date;
     document.getElementById('inv-due').value = inv.due;
@@ -4959,7 +4970,7 @@ function renderInvLines() {
 }
 
 function calcLine(i) {
-  editingInvLines[i].amount = (editingInvLines[i].qty||0)*(editingInvLines[i].rate||0);
+  editingInvLines[i].amount = cents((editingInvLines[i].qty||0)*(editingInvLines[i].rate||0));
   const el = document.getElementById('line-amount-'+i);
   if (el) el.textContent = fmt(editingInvLines[i].amount||0);
   calcInvTotals();
@@ -4985,8 +4996,8 @@ function removeInvExpense(i) { editingInvExpenses.splice(i,1); renderInvExpenses
 function addInvLine() { editingInvLines.push({desc:'',qty:1,rate:0,amount:0,date:''}); renderInvLines(); }
 function removeInvLine(i) { editingInvLines.splice(i,1); renderInvLines(); }
 function invEditingSubtotal() {
-  return editingInvLines.reduce((s,l)=>s+(l.amount||0),0)
-       + editingInvExpenses.reduce((s,e)=>s+(parseFloat(e.amount)||0),0);
+  return cents(editingInvLines.reduce((s,l)=>s+(parseFloat(l.amount)||0),0)
+       + editingInvExpenses.reduce((s,e)=>s+(parseFloat(e.amount)||0),0));
 }
 function calcInvTotals() {
   const sub = invEditingSubtotal();
@@ -5009,25 +5020,32 @@ async function saveInvoice() {
   const id = document.getElementById('inv-id').value;
   const custId = document.getElementById('inv-customer').value;
   const cust = cache.customers.find(c=>c.id===custId);
-  const sub = editingInvLines.reduce((s,l)=>s+(l.amount||0),0)+editingInvExpenses.reduce((s,e)=>s+(parseFloat(e.amount)||0),0);
+  const prev = id ? (cache.invoices||[]).find(i=>i.id===id) : null;
+  if (!document.getElementById('inv-date').value) { showToast('Pick an invoice date','error'); return; }
+  const sub = invEditingSubtotal();
   const taxR = parseFloat(profile.tax||0)/100;
   const milesPer = parseFloat(document.getElementById('inv-miles').value)||0;
   const tripCount = parseInt(document.getElementById('inv-trips').value)||0;
   const totalMiles = milesPer*tripCount;
-  const total = sub+sub*taxR;
-  const amountPaid = parseFloat(document.getElementById('inv-amount-paid').value)||0;
+  const total = cents(sub+sub*taxR);
+  let amountPaid = parseFloat(document.getElementById('inv-amount-paid').value)||0;
   let status = document.getElementById('inv-status').value;
   let paidDate = document.getElementById('inv-paid-date').value||null;
+  // Choosing "Paid" with no amount means paid in full, the same as the Mark paid button
+  // and bulk edit. Stored as $0 it was settled on screen but had no payment for the
+  // bank statement to match. Only on the CHANGE to paid: an old invoice that was
+  // already paid has an unknown payment date, and today would be a wrong one.
+  if (status==='paid' && !amountPaid && total>0 && !(prev && prev.status==='paid')) amountPaid = total;
   // fully paid -> force Paid status and stamp a paid date if missing
-  if (total>0 && amountPaid>=total) { status='paid'; if(!paidDate) paidDate=today(); }
+  if (total>0 && Math.round(amountPaid*100)>=Math.round(total*100)) { status='paid'; if(!paidDate) paidDate=today(); }
   const row = {
     user_id: currentUser.id,
     number: document.getElementById('inv-number').value,
-    customer_id: custId||null, customer_name: cust?cust.name:'',
+    customer_id: custId||null, customer_name: cust?cust.name:removedClientName(prev, 'customer_name'),
     date: document.getElementById('inv-date').value,
-    due: document.getElementById('inv-due').value,
+    due: document.getElementById('inv-due').value||null,
     status: status,
-    lines: editingInvLines, subtotal: sub, tax: sub*taxR, total: total,
+    lines: editingInvLines, subtotal: sub, tax: cents(sub*taxR), total: total,
     notes: document.getElementById('inv-notes').value,
     miles: milesPer, trips: tripCount, total_miles: totalMiles,
     amount_paid: amountPaid, paid_date: paidDate, payment_method: document.getElementById('inv-pay-method').value||null
@@ -5038,7 +5056,11 @@ async function saveInvoice() {
   if (id) { const r=await sb.from('invoices').update(row).eq('id',id); err=r.error; if(!err){const idx=cache.invoices.findIndex(i=>i.id===id);if(idx>-1)cache.invoices[idx]={...cache.invoices[idx],...row,id};} }
   else { const r=await sb.from('invoices').insert(row).select().single(); err=r.error; if(!err){cache.invoices.unshift(r.data); invId=r.data.id;} }
   // Sync a linked trip in the mileage log (created/updated/removed based on invoice miles)
-  if (!err && invId) { await syncInvoiceTrip(invId, row, totalMiles, milesPer, tripCount, cust); await syncInvoiceExpenses(invId, row, cust); }
+  let unsaved = 0;
+  if (!err && invId) {
+    if (!await syncInvoiceTrip(invId, row, totalMiles, milesPer, tripCount, cust)) unsaved++;
+    unsaved += await syncInvoiceExpenses(invId, row, cust);
+  }
   btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save Invoice';
   if (err) { showToast(err.message,'error'); return; }
   // Tag which bank account this invoice's payment reconciles with (multi-bank only).
@@ -5051,9 +5073,28 @@ async function saveInvoice() {
     await saveStmtSidecar(_recState.stmt, _recState.path);
   }
   _recPairInv = null;
+  // The invoice itself is in, but a linked expense or its mileage didn't make it. Keep
+  // the form open with everything still typed, now pointing at the SAVED invoice, so
+  // Save again retries those rows instead of creating a second invoice.
+  if (unsaved) {
+    document.getElementById('inv-id').value = invId;
+    document.getElementById('inv-modal-title').textContent = 'Edit Invoice';
+    renderInvoices();
+    showToast("Invoice saved, but its customer expenses or mileage didn't all save. Tap Save Invoice to try again.",'error');
+    return;
+  }
   showToast('Invoice saved','success'); closeModal('modal-invoice'); renderInvoices(); refreshReconcileIfOpen();
 }
 
+// A deleted customer's name stays on the invoices and trips they were on. The picker
+// can't offer someone who no longer exists, so it reads blank — and saving any edit
+// used to write that blank over the name.
+function removedClientName(rec, field) {
+  const name = (rec && rec[field]) || '';
+  return name && !(cache.customers||[]).some(c=>c.id===rec.customer_id) ? name : '';
+}
+
+// Returns false when the linked trip couldn't be written.
 async function syncInvoiceTrip(invId, inv, totalMiles, milesPer, tripCount, cust) {
   const existing = (cache.trips||[]).find(t=>t.invoice_id===invId);
   if (totalMiles > 0) {
@@ -5063,41 +5104,58 @@ async function syncInvoiceTrip(invId, inv, totalMiles, milesPer, tripCount, cust
       customer_id: inv.customer_id,
       client_name: cust ? cust.name : (inv.customer_name||''),
       miles: milesPer, trips: tripCount, total_miles: totalMiles,
-      purpose: '', invoice_number: (inv.number||''),
+      invoice_number: (inv.number||''),
       invoice_id: invId
     };
-    if (existing) { const r=await sb.from('trips').update(trow).eq('id',existing.id); if(!r.error){const i=cache.trips.findIndex(t=>t.id===existing.id);cache.trips[i]={...existing,...trow};} }
-    else { const r=await sb.from('trips').insert(trow).select().single(); if(!r.error&&r.data)cache.trips.unshift(r.data); }
+    if (existing) { const r=await sb.from('trips').update(trow).eq('id',existing.id); if(!r.error){const i=cache.trips.findIndex(t=>t.id===existing.id);cache.trips[i]={...existing,...trow};} return !r.error; }
+    // purpose only on a NEW trip: on an existing one it's whatever the owner typed in
+    // the mileage log, and every invoice save used to blank it.
+    const r=await sb.from('trips').insert({...trow, purpose:''}).select().single();
+    if(!r.error&&r.data)cache.trips.unshift(r.data);
+    return !r.error;
   } else if (existing) {
     // miles cleared — remove the linked trip
     const r=await sb.from('trips').delete().eq('id',existing.id);
     if(!r.error) cache.trips = cache.trips.filter(t=>t.id!==existing.id);
+    return !r.error;
   }
+  return true;
 }
 
+// Returns how many rows could NOT be written, so saveInvoice can say so.
 async function syncInvoiceExpenses(invId, inv, cust) {
+  let failed = 0;
   const existing = (cache.expenses||[]).filter(e=>e.invoice_id===invId);
   const keepIds = [];
   for (const item of editingInvExpenses) {
     const amt = parseFloat(item.amount||0);
     if (!item.vendor && !amt) continue;
+    const autoDesc = 'Customer expense — Invoice #';
+    // What this form edits, and nothing else. An expense linked from the Expenses tab
+    // has its own payment method, description and Reimbursed choice; rewriting those on
+    // every invoice save erased them.
     const erow = {
       user_id: currentUser.id,
       date: item.date || inv.date,
       vendor: item.vendor||'',
       category: item.category||'Other',
       amount: amt,
-      method: '', account_id: null,
-      description: 'Customer expense — Invoice #' + (inv.number||''),
-      reimbursed: true,
       invoice_id: invId
     };
     if (item.id) {
+      // Kept the moment it's still ON the form, whether or not the write lands. This
+      // used to be recorded only on success, so one failed update made the loop below
+      // treat the row as removed and delete the expense and its receipt.
+      keepIds.push(item.id);
+      const cur = cache.expenses.find(e=>e.id===item.id);
+      if (!cur || !cur.description || cur.description.startsWith(autoDesc)) erow.description = autoDesc + (inv.number||'');
       const r = await sb.from('expenses').update(erow).eq('id', item.id);
-      if (!r.error) { const idx=cache.expenses.findIndex(e=>e.id===item.id); if(idx>-1)cache.expenses[idx]={...cache.expenses[idx],...erow,id:item.id}; keepIds.push(item.id); }
+      if (!r.error) { const idx=cache.expenses.findIndex(e=>e.id===item.id); if(idx>-1)cache.expenses[idx]={...cache.expenses[idx],...erow,id:item.id}; }
+      else failed++;
     } else {
-      const r = await sb.from('expenses').insert(erow).select().single();
+      const r = await sb.from('expenses').insert({...erow, method:'', account_id:null, description: autoDesc + (inv.number||''), reimbursed:true}).select().single();
       if (!r.error && r.data) { cache.expenses.unshift(r.data); item.id = r.data.id; keepIds.push(r.data.id); }
+      else failed++;
     }
   }
   // delete linked expenses that were removed from the invoice
@@ -5105,8 +5163,10 @@ async function syncInvoiceExpenses(invId, inv, cust) {
     if (!keepIds.includes(e.id)) {
       const r = await sb.from('expenses').delete().eq('id', e.id);
       if (!r.error) { removeReceipts([e]); cache.expenses = cache.expenses.filter(x=>x.id!==e.id); }
+      else failed++;
     }
   }
+  return failed;
 }
 
 async function deleteInvoice(id) {
@@ -5114,9 +5174,8 @@ async function deleteInvoice(id) {
   const {error} = await sb.from('invoices').delete().eq('id',id);
   if (error) { showToast(error.message,'error'); return; }
   cache.invoices = cache.invoices.filter(i=>i.id!==id);
-  // remove the linked mileage trip, if any
-  const linked = (cache.trips||[]).find(t=>t.invoice_id===id);
-  if (linked) { await sb.from('trips').delete().eq('id',linked.id); cache.trips = cache.trips.filter(t=>t.id!==linked.id); }
+  // remove every linked mileage trip (the database cascades, so the list must too)
+  if ((cache.trips||[]).some(t=>t.invoice_id===id)) { await sb.from('trips').delete().eq('invoice_id',id); cache.trips = cache.trips.filter(t=>t.invoice_id!==id); }
   // remove linked customer expenses
   const linkedExp = (cache.expenses||[]).filter(e=>e.invoice_id===id);
   for (const e of linkedExp) { await sb.from('expenses').delete().eq('id',e.id); }
@@ -5646,7 +5705,7 @@ function openInMaps() {
 
 async function saveCustomer() {
   const id = document.getElementById('cust-id').value;
-  const row = {user_id:currentUser.id,name:document.getElementById('cust-name').value,contact:document.getElementById('cust-contact').value,email:document.getElementById('cust-email').value,phone:document.getElementById('cust-phone').value,address:document.getElementById('cust-address').value,miles:parseFloat(document.getElementById('cust-miles').value)||null};
+  const row = {user_id:currentUser.id,name:document.getElementById('cust-name').value.trim(),contact:document.getElementById('cust-contact').value,email:document.getElementById('cust-email').value,phone:document.getElementById('cust-phone').value,address:document.getElementById('cust-address').value,miles:parseFloat(document.getElementById('cust-miles').value)||null};
   if (!row.name) { showToast('Name is required','error'); return; }
   const prevMiles = id ? (parseFloat((cache.customers.find(c=>c.id===id)||{}).miles)||0) : null;
   let err;
@@ -6206,11 +6265,13 @@ async function saveTrip() {
   // whole section unusable when Invoices and Expenses were both switched off, and
   // made ordinary unlinked driving (bank run, supply pickup) impossible to record.
   if (!miles) { showToast('Enter the miles for this trip','error'); return; }
+  if (!document.getElementById('trip-date').value) { showToast('Pick a date','error'); return; }
+  const prev = id ? cache.trips.find(t=>t.id===id) : null;
   const row = {
     user_id:currentUser.id,
     date:document.getElementById('trip-date').value,
     customer_id:cid||null,
-    client_name:c?c.name:'',
+    client_name:c?c.name:removedClientName(prev, 'client_name'),
     miles:miles,
     trips:count,
     total_miles:miles*count,
@@ -6271,9 +6332,12 @@ async function saveJob() {
     notes: document.getElementById('job-notes').value,
     done: document.getElementById('job-done').checked,
     remind_minutes: remindVal === '' ? null : parseInt(remindVal),
-    repeat_monthly: repeatMonthly,
-    reminded_at: null
+    repeat_monthly: repeatMonthly
   };
+  // Re-arm the reminder only when its TIME moved. Clearing this on every save sent the
+  // same reminder again when a note was fixed just after it fired.
+  if (!previous || previous.date !== row.date || (previous.time||'').slice(0,5) !== (row.time||'').slice(0,5)
+      || (previous.remind_minutes ?? null) !== row.remind_minutes) row.reminded_at = null;
   if (!row.title) { showToast('Title is required','error'); return; }
   if (!row.date)  { showToast('Date is required','error'); return; }
 
@@ -6293,6 +6357,17 @@ async function saveJob() {
     }
   }
 
+  // Changing a repeating event's name, customer or date: the later ones still carry the
+  // old details, so topping the series up from the NEW ones added a second event in
+  // every month. Ask whether the change is for all of them, and top up to match.
+  const sameSeries = (j,a) => (j.title||'')===(a.title||'') && (j.customer_id||null)===(a.customer_id||null);
+  let later = [], onlyThis = false;
+  if (wasRepeat && repeatMonthly && (!sameSeries(previous,row) || previous.date !== row.date)) {
+    later = (cache.jobs||[]).filter(j => j.id !== id && j.repeat_monthly && sameSeries(j,previous) && j.date > previous.date);
+    onlyThis = !later.length || !confirm(`Make this change to the ${later.length} later monthly event${later.length>1?'s':''} too?\n\nCancel changes only this one.`);
+    if (onlyThis) later = [];
+  }
+
   let err, savedId = id;
   if (id) { const r = await sb.from('jobs').update(row).eq('id',id); err=r.error; if(!err){const i=cache.jobs.findIndex(x=>x.id===id); if(i>-1) cache.jobs[i]={...cache.jobs[i],...row};} }
   else    { const r = await sb.from('jobs').insert(row).select().single(); err=r.error; if(!err&&r.data){ cache.jobs.unshift(r.data); savedId = r.data.id; } }
@@ -6301,17 +6376,27 @@ async function saveJob() {
   let removed = 0;
   for (const s of toDelete) {
     const r = await sb.from('jobs').delete().eq('id', s.id);
-    if (!r.error) removed++;
+    if (!r.error) { removed++; cache.jobs = cache.jobs.filter(j => j.id !== s.id); }
   }
-  if (removed) cache.jobs = cache.jobs.filter(j => !toDelete.some(s => s.id === j.id));
+  let moved = 0;
+  const ym = d => { const [y,m] = d.split('-').map(Number); return y*12+m; };
+  for (const j of later) {
+    const patch = { title: row.title, customer_id: row.customer_id };
+    if (previous.date !== row.date) { patch.date = addMonths(row.date, ym(j.date)-ym(previous.date)); patch.reminded_at = null; }
+    const r = await sb.from('jobs').update(patch).eq('id', j.id);
+    if (!r.error) { Object.assign(j, patch); moved++; }
+  }
 
   let extra = 0;
-  if (repeatMonthly) extra = await generateMonthlyJobInstances({...row, id: savedId}, 11);
+  if (repeatMonthly) extra = await generateMonthlyJobInstances({...(onlyThis ? {...row, title:previous.title, customer_id:previous.customer_id, date:previous.date} : row), id: savedId}, 11);
 
   let msg = 'Job saved';
+  if (moved)   msg += ` · ${moved} later updated`;
   if (extra)   msg += ` · ${extra} more scheduled`;
   if (removed) msg += ` · ${removed} removed`;
-  showToast(msg, 'success');
+  const missed = (toDelete.length-removed) + (later.length-moved);
+  if (missed) msg += ` · ${missed} couldn't be changed`;
+  showToast(msg, missed ? 'error' : 'success');
   closeModal('modal-job'); refreshHomeAfterJobWrite();
 }
 
@@ -6329,7 +6414,7 @@ async function generateMonthlyJobInstances(baseRow, count) {
       (j.customer_id||null) === (baseRow.customer_id||null)
     );
     if (dup) continue;
-    const clone = { ...baseRow, date: targetDate, reminded_at: null };
+    const clone = { ...baseRow, date: targetDate, done: false, reminded_at: null };   // next month's isn't done yet
     delete clone.id;
     const r = await sb.from('jobs').insert(clone).select().single();
     if (!r.error && r.data) { cache.jobs.unshift(r.data); created++; }
@@ -7355,6 +7440,18 @@ function loanPayFillPayoff() {
   el.value = q.amt.toFixed(2);
   showToast('Payoff for this date: ' + fmt(q.amt) + ' (incl. ' + fmt(q.interest) + ' interest)');
 }
+// Change a loan's payment list on top of what the SERVER has now. The list is one
+// jsonb column, and writing back this device's copy erased any payment recorded on the
+// other phone since this one loaded. Refuses rather than guess if it can't read first.
+async function updateLoanPayments(loan, apply) {
+  const { data, error } = await sb.from('loans').select('payments').eq('id', loan.id).single();
+  if (error || !data) return { error: error || { message: 'loan not found' } };
+  const next = apply((Array.isArray(data.payments) ? data.payments : []).slice());
+  const { error: e2 } = await sb.from('loans').update({ payments: next }).eq('id', loan.id);
+  if (e2) return { error: e2 };
+  loan.payments = next;
+  return { error: null };
+}
 async function saveLoanPayment() {
   const loanId = document.getElementById('loan-pay-loan-id').value;
   const loan = (cache.loans || []).find(l => l.id === loanId); if (!loan) return;
@@ -7364,13 +7461,13 @@ async function saveLoanPayment() {
   if (!date) { showToast('Pick a date', 'error'); return; }
   if (!isFinite(amount) || amount <= 0) { showToast('Enter an amount', 'error'); return; }
   const note = document.getElementById('loan-pay-note').value.trim();
-  const pays = (Array.isArray(loan.payments) ? loan.payments : []).slice();
-  let savedPayId = payId;
-  if (payId) { const i = pays.findIndex(p => p.id === payId); if (i > -1) pays[i] = { ...pays[i], date, amount, note }; }
-  else { savedPayId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('p' + Date.now() + Math.random().toString(36).slice(2)); pays.push({ id: savedPayId, date, amount, note }); }
-  const { error } = await sb.from('loans').update({ payments: pays }).eq('id', loanId);
+  const savedPayId = payId || (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('p' + Date.now() + Math.random().toString(36).slice(2));
+  const { error } = await updateLoanPayments(loan, pays => {
+    const i = pays.findIndex(p => p.id === savedPayId);
+    if (i > -1) pays[i] = { ...pays[i], date, amount, note }; else pays.push({ id: savedPayId, date, amount, note });
+    return pays;
+  });
   if (error) { console.error('saveLoanPayment', error); showToast("Couldn't save the payment — check your connection and try again", 'error'); return; }
-  loan.payments = pays;
   // Per-payment "Paid from" (exact fp, so it overrides the loan's tag for this one only).
   if (savedPayId) await applyReconBankPicker('loan-pay-bank', 'l:'+loanId+':'+savedPayId, { exact: true });
   showToast('Saved', 'success'); closeModal('modal-loan-payment'); renderLoan();
@@ -7381,10 +7478,8 @@ async function deleteLoanPayment() {
   const loan = (cache.loans || []).find(l => l.id === loanId); if (!loan) return;
   const payId = document.getElementById('loan-pay-id').value; if (!payId) return;
   if (!confirm('Delete this payment?')) return;
-  const pays = (Array.isArray(loan.payments) ? loan.payments : []).filter(p => p.id !== payId);
-  const { error } = await sb.from('loans').update({ payments: pays }).eq('id', loanId);
+  const { error } = await updateLoanPayments(loan, pays => pays.filter(p => p.id !== payId));
   if (error) { console.error('deleteLoanPayment', error); showToast("Couldn't delete the payment — check your connection and try again", 'error'); return; }
-  loan.payments = pays;
   // Drop this payment's own "Paid from" tag so it can't linger as an orphan key.
   if (reconBankMap()['l:'+loanId+':'+payId] != null) await setReconBank('l:'+loanId+':'+payId, null, true);
   showToast('Deleted'); closeModal('modal-loan-payment'); renderLoan();
@@ -7426,6 +7521,9 @@ function billInMonth(b,y,m){
   return dy===y && (dm-1)===m;
 }
 
+// The three Budget savers below return false, and put the screen back to what is really
+// stored, when the write fails. A bill that LOOKED saved simply vanished on next launch.
+// (A missing column is the one exception: the app has to work before the SQL is run.)
 async function saveBills(arr){
   // 3-way merge: `arr` is this device's whole new list, `base` is what it started
   // from — replay that edit onto whatever the server has now, so a bill added on
@@ -7434,7 +7532,8 @@ async function saveBills(arr){
   profile.budget_bills = arr;                       // optimistic, so the list paints now
   const { error } = await updateProfileJson('budget_bills',
     fresh => mergeListEdit(base, arr, fresh, b => b && b.id), []);
-  if (error && !/budget_bills/i.test(error.message||'')) showToast(error.message,'error');
+  if (error && !/budget_bills/i.test(error.message||'')) { profile.budget_bills = base; showToast("Couldn't save: "+error.message,'error'); return false; }
+  return true;
 }
 async function savePayScheduleObj(sched, label){
   profile.pay_schedule = sched;
@@ -7450,7 +7549,7 @@ function paycheckAmounts(){ return (profile && profile.paycheck_amounts) || {}; 
 function getPaycheckAmount(dateKey){ const v=paycheckAmounts()[dateKey]; return v==null?null:parseFloat(v); }
 async function savePaycheckAmount(dateKey, amount){
   const clear = (amount==null || isNaN(amount));
-  const optimistic = {...paycheckAmounts()};
+  const before = paycheckAmounts(), optimistic = {...before};
   if (clear) delete optimistic[dateKey]; else optimistic[dateKey]=amount;
   profile.paycheck_amounts = optimistic;
   // Only this payday's key is touched, so an amount entered on another device for a
@@ -7459,7 +7558,8 @@ async function savePaycheckAmount(dateKey, amount){
     if (clear) delete map[dateKey]; else map[dateKey]=amount;
     return map;
   });
-  if (error && !/paycheck_amounts/i.test(error.message||'')) showToast(error.message,'error');
+  if (error && !/paycheck_amounts/i.test(error.message||'')) { profile.paycheck_amounts = before; showToast("Couldn't save: "+error.message,'error'); return false; }
+  return true;
 }
 
 // ── Per-month "bill paid" flags, keyed {YYYY-MM: {billId: <amount paid>}} ──
@@ -7496,7 +7596,7 @@ async function toggleBillPaid(billId,y,m,amount){
   // restate history. Reconciliation passes the BANK LINE's amount (it knows the
   // truth); the Budget page passes the bill's amount as planned right now.
   const mark = billPaidFlagAmount(amount) || true;
-  const optimistic=JSON.parse(JSON.stringify(billPaidMap()));
+  const before=billPaidMap(), optimistic=JSON.parse(JSON.stringify(before));
   optimistic[k]=optimistic[k]||{};
   if (turningOn) optimistic[k][billId]=mark; else delete optimistic[k][billId];
   if (!Object.keys(optimistic[k]).length) delete optimistic[k];
@@ -7510,8 +7610,11 @@ async function toggleBillPaid(billId,y,m,amount){
     if (!Object.keys(map[k]).length) delete map[k];
     return map;
   });
+  const lost = error && !/bill_paid/i.test(error.message||'');
+  if (lost) profile.bill_paid = before;
   renderBudget();                                 // show anything another device added
-  if (error && !/bill_paid/i.test(error.message||'')) showToast(error.message,'error');
+  if (lost) showToast("Couldn't save: "+error.message,'error');
+  return !lost;
 }
 
 // A date at noon (avoids TZ/DST edge cases), day-of-month clamped to the month.
@@ -7906,7 +8009,7 @@ async function saveBill(){
   let savedId=id;
   if (id){ const i=bills.findIndex(x=>x.id===id); if(i>-1) bills[i]={...bills[i],name,due,date,recurring,amount,reimbursed,notes}; }
   else { savedId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('b'+Date.now()+Math.random().toString(36).slice(2)); bills.push({id:savedId,name,due,date,recurring,amount,reimbursed,notes}); }
-  await saveBills(bills);
+  if (!await saveBills(bills)) return;            // form stays open, nothing typed is lost
   // Persist the "Paid from" per-bank tag (multi-bank only; no-op otherwise). One tag
   // on the bill (fp b:<id>) covers every monthly occurrence via reconBankKey().
   if (savedId) await applyReconBankPicker('bill-recon-bank', 'b:'+savedId);
@@ -7915,7 +8018,7 @@ async function saveBill(){
 async function deleteBill(){
   const id=document.getElementById('bill-id').value; if(!id) return;
   if(!confirm('Delete this bill?')) return;
-  await saveBills(getBills().filter(b=>b.id!==id));
+  if (!await saveBills(getBills().filter(b=>b.id!==id))) return;
   await forgetBillTraces(id);
   showToast('Deleted'); closeModal('modal-bill'); renderBudget();
 }
@@ -7963,7 +8066,7 @@ function paycheckLeftLive(dateKey, val, need){
 }
 // Persist on blur/change — no full re-render, so focus/scroll aren't disturbed.
 async function savePaycheckInline(dateKey, val){
-  await savePaycheckAmount(dateKey, val==='' ? null : parseFloat(val));
+  if (!await savePaycheckAmount(dateKey, val==='' ? null : parseFloat(val))) renderBudget();   // show the stored figure again
 }
 
 // ====== CALENDAR (month grid view of jobs + invoice due dates + recurring runs) ======
@@ -8786,6 +8889,8 @@ async function saveExpense() {
   const invLink = document.getElementById('exp-invoice').value||null;
   const row = {user_id:currentUser.id,date:document.getElementById('exp-date').value,vendor:document.getElementById('exp-vendor').value,category:document.getElementById('exp-category').value,amount:parseFloat(document.getElementById('exp-amount').value)||0,method:document.getElementById('exp-method').value,description:document.getElementById('exp-desc').value,reimbursed:document.getElementById('exp-reimbursed').checked,invoice_id:invLink};
   if (!row.vendor) { showToast('Vendor is required','error'); return; }
+  if (!row.date) { showToast('Pick a date','error'); return; }
+  const before = id ? {...(cache.expenses.find(e=>e.id===id)||{})} : {};
   // Receipt: upload a newly picked file, or clear an existing one. Leaving both
   // untouched preserves the current receipt_path on update.
   if (pendingReceiptFile) {
@@ -8817,7 +8922,17 @@ async function saveExpense() {
     await saveStmtSidecar(_recState.stmt, _recState.path);
   }
   _recPairTxn = null;
-  showToast('Expense saved','success'); closeModal('modal-expense'); renderExpenses(); refreshReconcileIfOpen();
+  // A linked expense is a row ON that invoice, so the invoice total has to move with it.
+  // Linking one, or correcting its amount here, used to leave the printed rows adding up
+  // to a different figure than the printed total until the invoice was next saved.
+  const was = before.invoice_id||null, touched = was !== invLink || cents(before.amount) !== cents(row.amount);
+  let note = '';
+  if (touched) for (const iv of new Set([was, invLink].filter(Boolean))) {
+    await recomputeInvoiceTotals(iv);
+    const i = (cache.invoices||[]).find(x=>x.id===iv);
+    if (i) note += ` · Invoice #${i.number||''} is now ${fmt(i.total)}`;
+  }
+  showToast('Expense saved'+note,'success'); closeModal('modal-expense'); renderExpenses(); refreshReconcileIfOpen();
 }
 
 // Deleting an expense row has to delete its receipt file too: the row is the only
@@ -8858,9 +8973,9 @@ async function recomputeInvoiceTotals(invId) {
   if (!inv) return;
   const lineSub = (inv.lines||[]).reduce((s,l)=>s+parseFloat(l.amount||0),0);
   const expSub = (cache.expenses||[]).filter(e=>e.invoice_id===invId).reduce((s,e)=>s+parseFloat(e.amount||0),0);
-  const sub = lineSub + expSub;
+  const sub = cents(lineSub + expSub);
   const taxR = parseFloat(profile.tax||0)/100;
-  const upd = { subtotal: sub, tax: sub*taxR, total: sub+sub*taxR };
+  const upd = { subtotal: sub, tax: cents(sub*taxR), total: cents(sub+sub*taxR) };
   const r = await sb.from('invoices').update(upd).eq('id',invId);
   if (!r.error) { const idx=cache.invoices.findIndex(i=>i.id===invId); if(idx>-1) cache.invoices[idx]={...cache.invoices[idx],...upd}; }
 }
@@ -8898,14 +9013,16 @@ function recurDetail(kind, d) {
   return d.amount ? fmt(d.amount) : '';
 }
 
-// Advance a date string by one period of the given frequency.
-function advanceDate(dstr, freq) {
-  const d = parseDate(dstr);
-  if (freq==='weekly') d.setDate(d.getDate()+7);
-  else if (freq==='quarterly') d.setMonth(d.getMonth()+3);
-  else if (freq==='yearly') d.setFullYear(d.getFullYear()+1);
-  else d.setMonth(d.getMonth()+1);
-  return d.toISOString().slice(0,10);
+// Advance a date string by one period of the given frequency. `day` is the day of the
+// month the schedule was SET for (data.day): a bill on the 31st lands on Feb 28 and goes
+// back to the 31st in March. setMonth() rolled Jan 31 over to Mar 3, which skipped
+// February's record altogether and left the schedule on the 3rd for good.
+function advanceDate(dstr, freq, day) {
+  if (freq==='weekly') { const d = parseDate(dstr); d.setDate(d.getDate()+7); return ymd(d); }
+  const t = addMonths(dstr, freq==='quarterly' ? 3 : freq==='yearly' ? 12 : 1);
+  const [y, m] = t.split('-').map(Number);
+  const want = parseInt(day,10) || parseInt(dstr.slice(8,10),10);
+  return t.slice(0,8) + String(Math.min(want, new Date(y, m, 0).getDate())).padStart(2,'0');
 }
 
 // Create one real invoice/expense/trip from a recurring template, dated dstr.
@@ -8965,7 +9082,7 @@ async function processRecurring() {
   // invisible until the section came back on. The schedule is left alone (next_date
   // is NOT advanced), so turning the section back on catches everything up exactly
   // as it always did.
-  let failed = 0;
+  let failed = 0, unstamped = 0;
   for (const rec of (cache.recurring||[])) {
     if (!rec.active) continue;
     if (recurHidden(rec.kind)) continue;
@@ -8980,7 +9097,7 @@ async function processRecurring() {
     try {
       while (rec.next_date && rec.next_date <= today() && guard < 24) {
         await genOneRecurring(rec, rec.next_date);
-        rec.next_date = advanceDate(rec.next_date, rec.frequency||'monthly');
+        rec.next_date = advanceDate(rec.next_date, rec.frequency||'monthly', (rec.data||{}).day);
         count++; guard++;
       }
     } catch (e) { console.error('recurring generation failed', rec.id, e); failed++; }
@@ -8989,12 +9106,18 @@ async function processRecurring() {
     // them a second time on the next launch, which for an auto-posted expense means
     // a duplicate the owner has to find and delete. Stamping what succeeded makes a
     // partial catch-up resumable instead of repeatable.
-    if (guard > 0) await sb.from('recurring').update({next_date:rec.next_date}).eq('id',rec.id);
+    // Tried twice, because losing this one write is what makes the duplicate.
+    if (guard > 0) {
+      let st = null;
+      for (let n=0; n<2; n++) { st = await sb.from('recurring').update({next_date:rec.next_date}).eq('id',rec.id); if (!st || !st.error) break; }
+      if (st && st.error) unstamped++;
+    }
   }
   if (count > 0) showToast(count+' recurring item'+(count>1?'s':'')+' generated','success');
   // Never report a skipped occurrence as a success. It won't be retried — next_date
   // has moved past everything that worked — so the user has to know to add it.
   if (failed > 0) showToast(failed+' recurring item'+(failed>1?'s':'')+" couldn't be generated — check the Recurring list", 'error');
+  if (unstamped > 0) showToast('A recurring schedule could not be updated. Check for a repeated entry next time you open the app.', 'error');
   return count;
 }
 
@@ -9097,7 +9220,7 @@ function openRecurEdit(kind, rec) {
     expF.style.display='';
     const csel = document.getElementById('recur-exp-category');
     csel.innerHTML = getCategories().map(c=>`<option>${escHtml(c)}</option>`).join('');
-    csel.value = d.category||'Other';
+    selectValuePreserving(csel, d.category||'Other');
     document.getElementById('recur-exp-vendor').value = d.vendor||'';
     document.getElementById('recur-exp-amount').value = d.amount!=null?d.amount:'';
     document.getElementById('recur-exp-method').value = d.method||'';
@@ -9125,7 +9248,13 @@ async function saveRecurring() {
     data = {vendor:document.getElementById('recur-exp-vendor').value,category:document.getElementById('recur-exp-category').value,amount:parseFloat(document.getElementById('recur-exp-amount').value)||0,method:document.getElementById('recur-exp-method').value,description:document.getElementById('recur-exp-desc').value};
     if (!data.vendor) { showToast('Vendor is required','error'); return; }
   }
-  const row = {user_id:currentUser.id,kind:kind,label:document.getElementById('recur-label').value,frequency:document.getElementById('recur-freq').value,next_date:document.getElementById('recur-next').value||today(),active:document.getElementById('recur-active').checked,notify:document.getElementById('recur-notify').checked,data:data};
+  // The day this schedule was set for, so a short month doesn't move it for good (see
+  // advanceDate). Left alone when the date wasn't touched: next_date may be reading
+  // Feb 28 for a schedule that belongs on the 31st.
+  const nextDate = document.getElementById('recur-next').value||today();
+  const prevRec = id ? (cache.recurring||[]).find(x=>x.id===id) : null;
+  data.day = (prevRec && prevRec.next_date===nextDate && prevRec.data && prevRec.data.day) || parseInt(nextDate.slice(8,10),10);
+  const row = {user_id:currentUser.id,kind:kind,label:document.getElementById('recur-label').value,frequency:document.getElementById('recur-freq').value,next_date:nextDate,active:document.getElementById('recur-active').checked,notify:document.getElementById('recur-notify').checked,data:data};
   let err;
   if (id) { const r=await sb.from('recurring').update(row).eq('id',id); err=r.error; if(!err){const idx=cache.recurring.findIndex(x=>x.id===id); if(idx>-1)cache.recurring[idx]={...cache.recurring[idx],...row,id};} }
   else { const r=await sb.from('recurring').insert(row).select().single(); err=r.error; if(!err&&r.data)cache.recurring.unshift(r.data); }
@@ -11505,11 +11634,8 @@ async function applyLoanPayFromTxn(idx, loanId) {
   const loan = (cache.loans||[]).find(l=>l.id===loanId); if (!loan) return;
   const amt = Math.abs(parseFloat(t.amount)||0); if (!amt) return;
   const nid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('p'+Date.now()+Math.random().toString(36).slice(2));
-  const pays = (Array.isArray(loan.payments)?loan.payments:[]).slice();
-  pays.push({ id:nid, date:t.date||today(), amount:amt, note:'Reconciled from bank' });
-  const { error } = await sb.from('loans').update({ payments: pays }).eq('id', loanId);
+  const { error } = await updateLoanPayments(loan, pays => pays.concat([{ id:nid, date:t.date||today(), amount:amt, note:'Reconciled from bank' }]));
   if (error) { showToast(error.message, 'error'); return; }
-  loan.payments = pays;
   s.stmt.manual_matches = (s.stmt.manual_matches||[]).concat([{ tIdxs:[idx], rFps:['l:'+loanId+':'+nid] }]);
   await tagFromRecon('l:'+loanId+':'+nid, true);   // this payment only — never retag the whole loan
   await saveStmtSidecar(s.stmt, s.path);
@@ -11590,7 +11716,7 @@ async function createBillFromTxn(idx) {
   // literally from the date string; one-time stores the full date.
   const id = (window.crypto&&crypto.randomUUID) ? crypto.randomUUID() : ('b'+Date.now()+Math.random().toString(36).slice(2));
   const due = recurring ? (parseInt(ds.slice(8,10),10)||1) : null;
-  await saveBills(getBills().concat([{ id, name, due, date: recurring?null:ds, recurring, amount, reimbursed:0, notes:'' }]));
+  if (!await saveBills(getBills().concat([{ id, name, due, date: recurring?null:ds, recurring, amount, reimbursed:0, notes:'' }]))) return;
   await applyBillPayFromTxn(idx, id);   // marks paid for this month, pairs the line, tags the bank
 }
 async function applyBillPayFromTxn(idx, billId) {
@@ -11602,7 +11728,7 @@ async function applyBillPayFromTxn(idx, billId) {
   // variable bill only reconciles on later pulls if we keep it.
   const t = s.stmt.transactions && s.stmt.transactions[idx];
   const realAmt = t ? Math.abs(parseFloat(t.amount)||0) : 0;
-  if (!isBillPaid(billId, by, bm-1)) await toggleBillPaid(billId, by, bm-1, realAmt);   // marks paid + persists
+  if (!isBillPaid(billId, by, bm-1) && !await toggleBillPaid(billId, by, bm-1, realAmt)) return;   // marks paid + persists
   s.stmt.manual_matches = (s.stmt.manual_matches||[]).concat([{ tIdxs:[idx], rFps:['b:'+billId+':'+mk] }]);
   await tagFromRecon('b:'+billId+':'+mk, true);   // this month's occurrence only
   await saveStmtSidecar(s.stmt, s.path);
@@ -11709,7 +11835,7 @@ async function applyPaycheckFromTxn(idx, dateKey) {
     const x = s.stmt.transactions[i];
     return sum + Math.abs(parseFloat(x && x.amount)||0);
   }, 0);
-  await savePaycheckAmount(dateKey, total);
+  if (!await savePaycheckAmount(dateKey, total)) return;
   s.stmt.manual_matches = (s.stmt.manual_matches||[]).concat([{ tIdxs, rFps:['pc:'+dateKey] }]);
   // A pair the user is re-making must not stay blocked by an earlier Unlink.
   s.stmt.unmatch_r = (s.stmt.unmatch_r||[]).filter(x => x !== 'pc:'+dateKey);
@@ -11733,7 +11859,7 @@ async function removePaycheckRec(fp) {
   const dateKey = (fp||'').slice(3); if (!dateKey) return;
   const cur = getPaycheckAmount(dateKey);
   if (!confirm(`Remove the ${fmt(cur||0)} paycheck recorded for ${fmtDate(dateKey)}?`)) return;
-  await savePaycheckAmount(dateKey, null);
+  if (!await savePaycheckAmount(dateKey, null)) return;
   s.stmt.manual_matches = (s.stmt.manual_matches||[]).filter(m => !(m.rFps||[]).includes(fp));
   s.stmt.unmatch_r = (s.stmt.unmatch_r||[]).filter(x => x !== fp);
   await saveStmtSidecar(s.stmt, s.path);
@@ -13488,6 +13614,20 @@ function askSettle(v) { const r = _askResolve; _askResolve = null; if (r) r(v); 
 // Guard async save buttons against double-taps + show progress during the write.
 // (saveInvoice manages its own button already; the other save modals opt in via
 // onclick="withBusy(this,saveX)".)
+// A second tap while the first is still saving must do nothing. Save buttons in forms go
+// through withBusy; these are the actions with no button of their own to disable, where
+// two quick taps on a slow signal recorded the same bill, payment or punch twice.
+const _inFlight = new Set();
+['clockIn','clockOut','generateRecurringNow','bulkEditApply','bulkDelete','createBillFromTxn','applyBillPayFromTxn',
+ 'applyLoanPayFromTxn','applyPaycheckFromTxn','applyReimburseFromTxn','recordOwnerFromTxn','recordPriorPayment',
+ 'recordPriorRefund','recordPartialReturn','matchSelected','washSelected','applyWash'].forEach(name => {
+  const fn = window[name];
+  window[name] = async function (...args) {
+    if (_inFlight.has(name)) return;
+    _inFlight.add(name);
+    try { return await fn.apply(this, args); } finally { _inFlight.delete(name); }
+  };
+});
 async function withBusy(btn, fn) {
   if (btn.disabled) return;
   const html = btn.innerHTML;
