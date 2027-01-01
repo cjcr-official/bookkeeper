@@ -89,10 +89,10 @@ test('a folded card is still not drawn, and the calendar is only drawn while ope
 });
 
 test('retrying a failed load re-draws the page you are actually on', () => {
-  // This lives on a toast that can be tapped from ANY page. It used to re-render the
+  // This lives on a banner shown on EVERY page. It used to re-render the
   // Dashboard unconditionally, so retrying from Invoices reloaded the data and left
   // the empty list on screen — indistinguishable from the retry failing.
-  const body = code('showDataLoadError');
+  const body = code('retryLoad');
   ok(/rerenderCurrentView\(\)/.test(body), 'retry should call rerenderCurrentView()');
   ok(!/renderDashboard\(\)/.test(body), 'retry should not hard-code the dashboard');
 });
