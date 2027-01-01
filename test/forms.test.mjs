@@ -62,14 +62,12 @@ const fakeDocument = sel => ({
   createElement: () => ({ value: '', textContent: '' })
 });
 
-function build(sel, categories, bank = '') {
-  return new Function('document', 'getCategories', 'currentExpBank', 'escHtml', `
-    const accountCatMap = () => ({});
-    ${extract('allCategories')}
+function build(sel, categories) {
+  return new Function('document', 'getCategories', 'escHtml', `
     ${extract('selectValuePreserving')}
     ${extract('renderCategoryOptions')}
     return { selectValuePreserving, renderCategoryOptions };
-  `)(fakeDocument(sel), () => categories.slice(), () => bank,
+  `)(fakeDocument(sel), () => categories.slice(),
      s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'));
 }
 
@@ -130,9 +128,9 @@ test('an expense keeps a category the current list no longer has', () => {
     'opening this expense and saving would have silently recategorised it');
 });
 
-test('switching Bank account does not recategorise the expense', () => {
-  // onExpBankChange() re-renders with THAT account's list. The expense's own
-  // category has to survive a list it isn't part of.
+test('redrawing the list does not recategorise the expense', () => {
+  // Adding or removing a category redraws the select. The expense's own category has to
+  // survive a list it isn't part of.
   const sel = fakeSelect();
   const accountList = ['Fuel', 'Parts'];
   const api = build(sel, accountList);
@@ -466,30 +464,40 @@ test('every path that can change an attachment repaints the summary', () => {
   }
 });
 
-test('a category added under one bank account is offered where no account is picked', () => {
-  const run = new Function('profile', 'lsGet', ['accountCatMap', 'getCategories', 'allCategories'].map(extract).join('\n') + '\nreturn allCategories();');
-  const got = run({ expense_categories: ['Business', 'Meal'], account_categories: { b1: ['business', 'Meal', 'Subscriptions'], b2: ['Fuel'], b3: null } }, () => null);
-  if (got.join() !== 'Business,Meal,Subscriptions,Fuel') throw new Error('got ' + got.join());
-  if (run({ expense_categories: ['Business'] }, () => null).join() !== 'Business') throw new Error('no account lists should leave the general list alone');
-  if (!/allCategories\(\)/.test(extract('bulkExpFieldsHTML'))) throw new Error('bulk edit must use allCategories()');
-  if (!/csel\.innerHTML = allCategories\(\)/.test(src)) throw new Error('the repeating expense form must use allCategories()');
+test('there is one category list, and no bank account changes it', () => {
+  if (/onExpBankChange|currentExpBank|allCategories|accountCatMap|getCategories\([^)]/.test(src.replace(/^\s*\/\/.*$/gm, ''))) throw new Error('something still keeps categories per account');
+  for (const fn of ['bulkExpFieldsHTML', 'renderCategoryOptions', 'openRecurEdit', 'renderCatList', 'renderSettingsCats'])
+    if (!/getCategories\(\)/.test(extract(fn))) throw new Error(fn + ' should draw the one list');
 });
 
-test('picking a bank account never hides a category', () => {
-  const draw = (bank, profile) => {
-    const sel = fakeSelect([]);
-    new Function('profile', 'lsGet', 'document', 'currentExpBank', 'escHtml',
-      ['accountCatMap', 'getCategories', 'allCategories', 'selectValuePreserving', 'renderCategoryOptions'].map(extract).join('\n') + '\nrenderCategoryOptions();')
-      (profile, () => null, { getElementById: () => sel }, () => bank, x => x);
-    return sel;
+// The merge must never lose a category, and never drop an old list on a failed save.
+const merge = async (server, failOn) => {
+  const profile = JSON.parse(JSON.stringify(server)), writes = [];
+  const upd = async (col, apply, empty) => {
+    writes.push(col);
+    if (col === failOn) return { error: { message: 'network down' } };
+    server[col] = apply(server[col] == null ? (empty || {}) : server[col]);
+    return { next: server[col], error: null };
   };
-  const prof = { expense_categories: ['Business', 'Meal', 'Fuel'], account_categories: { b1: ['Meal', 'business'], b2: ['Parts'] } };
-  const a = draw('b1', prof);
-  if (a.options.map(o => o.value).join() !== 'Meal,business,Fuel,Parts') throw new Error('account picked: ' + a.options.map(o => o.value).join());
-  if (a.value !== 'Meal') throw new Error("a new expense should default to the account's own first category");
-  const any = draw('', prof).options.map(o => o.value).join();
-  if (any !== 'Business,Meal,Fuel,Parts') throw new Error('no account: ' + any);
-});
+  await new Function('profile', 'lsGet', 'lsSet', 'updateProfileJson', '_loadFailed', 'console',
+    ['getCategories', 'foldCategories'].map(extract).join('\n') + '\nasync ' + extract('mergeAccountCategories') + '\nreturn mergeAccountCategories();')
+    (profile, () => null, () => {}, upd, [], { error() {} });
+  return { profile, server, writes };
+};
+const mergeChecks = [
+  ['old account lists fold into the one list', async () => {
+    const r = await merge({ expense_categories: ['Business', 'Meal'], account_categories: { b1: ['business', 'Streaming'], b2: ['Fuel'], b3: null } });
+    eq(r.server.expense_categories.join(), 'business,Streaming,Fuel,Meal');
+    eq(JSON.stringify(r.server.account_categories), '{}', 'the old lists are spent');
+  }],
+  ['a failed save keeps the old lists for next time', async () => {
+    const r = await merge({ expense_categories: ['Business'], account_categories: { b1: ['Streaming'] } }, 'expense_categories');
+    eq(JSON.stringify(r.server.account_categories), '{"b1":["Streaming"]}');
+    eq(r.profile.expense_categories.join(), 'Streaming,Business', 'and this session still shows them');
+  }],
+  ['nothing to merge writes nothing', async () => eq((await merge({ expense_categories: ['A'], account_categories: {} })).writes.length, 0)],
+];
+for (const [name, fn] of mergeChecks) { let err; try { await fn(); } catch (e) { err = e; } test(name, () => { if (err) throw err; }); }
 
 console.log('');
 console.log(`${pass} passed, ${fail} failed`);

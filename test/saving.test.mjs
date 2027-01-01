@@ -167,7 +167,7 @@ const loadWorld = bad => {
     sb: { from: t => { const q = { select: () => q, eq: () => q, order: () => q, range: () => q, single: () => q,
       then: (a, b) => Promise.resolve(bad[t] ? { data: null, error: bad[t] } : { data: t === 'profiles' ? { id: 'u' } : [{ id: t }], error: null }).then(a, b) }; return q; } },
     currentUser: { id: 'u' }, document: { getElementById: () => el }, showToast: m => toasts.push(m), setTimeout: () => 0,
-    setHiddenModulesLS() {}, applyModuleVisibility() {}, ensurePlaidBanks() {}, migrateReconTags() {}, migrateInvoiceNumbers: async () => ran.push('numbers') };
+    setHiddenModulesLS() {}, applyModuleVisibility() {}, ensurePlaidBanks() {}, migrateReconTags() {}, mergeAccountCategories() {}, migrateInvoiceNumbers: async () => ran.push('numbers') };
   const head = src.slice(src.indexOf('let _dataLoadFailed = false'), src.indexOf('async function loadAllData()'));
   const api = new Function(...Object.keys(env), `let profile = {}, cache = ${cacheLit};` + head + extract('loadAllData') + extract('paintLoadError') +
     ';return { loadAllData, recordsReady, cache, failed: () => _loadFailed };')(...Object.values(env));
