@@ -62,8 +62,7 @@
   --accent-bg:rgba(91,155,255,.14);
   --accent-text:#a9ccff;
   /* --brand* mirror the theme's own accent but are NEVER touched by the accent
-     picker override — used by the dashboard Tax stat so it always reflects the
-     chosen THEME (like revenue-green / expenses-red), not a custom accent. */
+     picker override, for anything that should follow the THEME and not a custom accent. */
   /* Filled controls. --accent is tuned to read as TEXT on this theme's surface, which
      makes it too pale to sit under white lettering, so fills get their own pair. */
   --accent-solid:#2563eb;
@@ -623,7 +622,6 @@ div.st-bank{cursor:default;border-color:transparent;background:transparent;paddi
 .ov-item-text{min-width:0}
 .ov-item-label{font-size:12px;font-weight:500;color:var(--text3);font-family:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap}
 .ov-item-value{font-size:18px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:3px}
-.ov-badge{font-size:11px;background:var(--brand-bg);color:var(--brand-text);padding:1px 6px;border-radius:var(--radius-pill);font-weight:700;letter-spacing:0}
 @media(max-width:768px){
   .overview{padding:1.1rem 1.15rem;margin-bottom:1rem}
   .ov-hero-value{font-size:33px}
@@ -1425,9 +1423,7 @@ td .btn.btn-sm i{font-size:17px}
 @media(max-width:768px){
   #topbar-actions .btn{width:40px;min-width:40px;height:40px;min-height:40px;border-radius:var(--radius-sm)}
   #topbar-actions .btn i{font-size:19px}
-  .ov-item{flex:1 1 28%}
-  .ov-item:nth-child(-n+2){flex-basis:44%}
-  .ov-item:nth-child(n+3) .ov-item-value{font-size:15px}
+  .ov-item{flex:1 1 44%}   /* two by two */
   .modal-header{padding:.5rem 1.25rem .6rem}
 }
 </style>
@@ -1615,9 +1611,6 @@ td .btn.btn-sm i{font-size:17px}
             </div>
             <div class="ov-item" data-module="invoicing" onclick="showPage('invoices',null)" style="cursor:pointer" title="View your invoices">
               <div class="ov-item-text"><div class="ov-item-label">Owed to you</div><div class="ov-item-value amber" id="stat-outstanding">$0.00</div></div>
-            </div>
-            <div class="ov-item" data-module="invoicing" onclick="openTaxModal()" style="cursor:pointer" title="Tap to set up your tax estimate">
-              <div class="ov-item-text"><div class="ov-item-label">Tax <span class="ov-badge" id="tax-rate-badge">…</span></div><div class="ov-item-value" id="tax-setaside">—</div></div>
             </div>
             <div class="ov-item" id="dash-card-mileage" data-module="mileage" onclick="showPage('mileage',null)" style="cursor:pointer" title="View the mileage log">
               <div class="ov-item-text"><div class="ov-item-label">Miles</div><div class="ov-item-value" id="stat-miles">0 mi</div></div>
@@ -2399,35 +2392,6 @@ td .btn.btn-sm i{font-size:17px}
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('modal-store-credit')">Cancel</button>
       <button class="btn btn-primary" onclick="withBusy(this,saveStoreCredit)"><i class="ti ti-check"></i> Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- TAX SET-ASIDE MODAL -->
-<div class="modal-overlay" id="modal-tax">
-  <div class="modal">
-    <div class="modal-header"><h2>Tax set-aside</h2><button class="btn btn-sm" aria-label="Close" onclick="closeTaxModal()"><i class="ti ti-x"></i></button></div>
-    <div class="modal-body">
-      <p style="font-size:12.5px;color:var(--text3);margin:0 0 1rem">Estimate what to set aside from your net profit for taxes. A live tax engine (PolicyEngine) figures self-employment tax, federal income tax, and your state's income tax — including each state's own deductions and credits. An estimate, not tax advice.</p>
-      <div class="form-group"><label>Filing status</label>
-        <select id="tax-filing" onchange="taxApply()">
-          <option value="single">Single</option>
-          <option value="mfj">Married filing jointly</option>
-          <option value="mfs">Married filing separately</option>
-          <option value="hoh">Head of household</option>
-        </select>
-      </div>
-      <div class="form-group"><label>State</label>
-        <select id="tax-state" onchange="taxApply()"></select>
-      </div>
-      <div class="form-group"><label>Other taxable income (optional)</label>
-        <input id="tax-other" type="number" min="0" step="1" inputmode="decimal" placeholder="0" oninput="taxApply()">
-        <span style="font-size:12px;color:var(--text3)">Wages, spouse's income, etc. — stacks on top of your business profit.</span>
-      </div>
-      <div id="tax-breakdown" style="margin-top:1rem;padding:.85rem 1rem;background:var(--surface2);border-radius:var(--radius);border:1px solid var(--border)"></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-primary" onclick="closeTaxModal()"><i class="ti ti-check"></i> Done</button>
     </div>
   </div>
 </div>
@@ -4031,7 +3995,6 @@ function renderDashboard() {
     else me.style.display='none';
   }
   document.getElementById('stat-outstanding').textContent = fmt(outstanding);
-  renderTaxCard(profit);
 
   renderDashMileage();
 
@@ -4291,163 +4254,6 @@ function renderCategoryBreakdown(){
 
   host.innerHTML = `<div class="cat-wrap">${donut}<div class="cat-bars">${bars}</div></div>`;
 }
-
-// ── Estimated-tax set-aside (top of Home) ──
-// Turns YTD net profit into what to set aside for taxes using a live tax engine
-// (PolicyEngine, proxied by the Worker): self-employment tax + federal income tax
-// + the selected state's income tax, with each state's own deductions and credits.
-// The engine is the ONLY source — there is no offline fallback. Settings are
-// on-device (localStorage); no DB.
-
-// State code → display name (50 states + DC). Used for the picker and the
-// breakdown label; the engine does the actual state math from the code.
-const STATE_TAX = {
-  AL:'Alabama', AK:'Alaska', AZ:'Arizona', AR:'Arkansas', CA:'California',
-  CO:'Colorado', CT:'Connecticut', DE:'Delaware', DC:'District of Columbia',
-  FL:'Florida', GA:'Georgia', HI:'Hawaii', ID:'Idaho', IL:'Illinois',
-  IN:'Indiana', IA:'Iowa', KS:'Kansas', KY:'Kentucky', LA:'Louisiana',
-  ME:'Maine', MD:'Maryland', MA:'Massachusetts', MI:'Michigan', MN:'Minnesota',
-  MS:'Mississippi', MO:'Missouri', MT:'Montana', NE:'Nebraska', NV:'Nevada',
-  NH:'New Hampshire', NJ:'New Jersey', NM:'New Mexico', NY:'New York',
-  NC:'North Carolina', ND:'North Dakota', OH:'Ohio', OK:'Oklahoma', OR:'Oregon',
-  PA:'Pennsylvania', RI:'Rhode Island', SC:'South Carolina', SD:'South Dakota',
-  TN:'Tennessee', TX:'Texas', UT:'Utah', VT:'Vermont', VA:'Virginia',
-  WA:'Washington', WV:'West Virginia', WI:'Wisconsin', WY:'Wyoming',
-};
-function taxSettings() {
-  const f = lsGet('bk-tax-filing','single');
-  const validFiling = { single:1, mfj:1, mfs:1, hoh:1 };
-  let st = lsGet('bk-tax-state', null);
-  if (!st || !STATE_TAX[st]) st = 'MT'; // default to the business's home state
-  return {
-    filing: validFiling[f] ? f : 'single',
-    other: Math.max(0, parseFloat(lsGet('bk-tax-other','0')) || 0),
-    state: st,
-  };
-}
-
-// The live PolicyEngine estimate is the only source. Cached per input set and
-// re-fetched in the background when inputs change.
-let _taxProfit = 0;            // last YTD net profit
-let _liveTax = null;          // { key, r } cached live engine result
-let _taxFetchKey = null;      // key of an in-flight /tax-estimate call
-let _taxFailedKey = null;     // key whose last fetch failed (blocks auto-retry loops)
-let _taxDebounce = null;      // debounce timer for modal-driven refetches
-function taxKey(profit, s) { return [Math.round(Math.max(0, profit||0)), s.filing, s.state, s.other, viewYear()].join('|'); }
-function liveTaxFor(s) { return (_liveTax && _liveTax.key === taxKey(_taxProfit, s)) ? _liveTax.r : null; }
-function taxModalOpen() { const m = document.getElementById('modal-tax'); return m && m.classList.contains('open'); }
-
-// Paint the card from the cached engine result, or a placeholder while it loads
-// (…) or if it's unreachable (!). Never shows a hand-computed number.
-function paintTaxCard() {
-  const el = document.getElementById('tax-setaside'); if (!el) return;
-  const s = taxSettings();
-  const live = liveTaxFor(s);
-  const badge = document.getElementById('tax-rate-badge');
-  if (live) { el.textContent = fmt(live.total); if (badge) badge.textContent = Math.round(live.rate*100)+'%'; }
-  else { el.textContent = '—'; if (badge) badge.textContent = (_taxFailedKey===taxKey(_taxProfit,s)) ? 'retry' : '…'; }
-}
-function renderTaxCard(profit) {
-  _taxProfit = profit;
-  if (!document.getElementById('tax-setaside')) return;
-  paintTaxCard();
-  // The Tax card is data-module="invoicing", and openTaxModal() is only reachable
-  // from it — so with Invoices off, every dashboard render was posting to
-  // /tax-estimate (which proxies PolicyEngine) for a card nobody can see.
-  if (isModuleHidden('invoicing')) return;
-  ensureLiveTax();
-}
-// Fetch a live estimate for the current inputs unless it's cached, in-flight, or
-// already failed for this exact input set (cleared on modal open / explicit retry).
-async function ensureLiveTax() {
-  const s = taxSettings();
-  const key = taxKey(_taxProfit, s);
-  if ((_liveTax && _liveTax.key===key) || _taxFetchKey===key || _taxFailedKey===key) return;
-  _taxFetchKey = key;
-  if (taxModalOpen()) renderTaxBreakdown();   // show "calculating…"
-  const r = await fetchLiveTax(_taxProfit, s);
-  if (_taxFetchKey !== key) return;           // a newer request superseded this one
-  _taxFetchKey = null;
-  if (r) { _liveTax = { key, r }; _taxFailedKey = null; }
-  else { _taxFailedKey = key; }
-  paintTaxCard();
-  if (taxModalOpen()) renderTaxBreakdown();
-}
-// POST the inputs to the Worker, which proxies PolicyEngine. Null on any failure.
-async function fetchLiveTax(profit, s) {
-  const year = viewYear();   // read before the first await: the owner can change it meanwhile
-  try {
-    const { data: sess } = await sb.auth.getSession();
-    const token = sess && sess.session && sess.session.access_token;
-    if (!token) return null;
-    const res = await fetch('/tax-estimate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ profit: Math.max(0, profit||0), filing: s.filing, state: s.state, other: s.other, year }),
-    });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok || !d.ok) return null;
-    return { se: d.se, fed: d.fed, state: d.state, total: d.total, rate: d.rate, year: d.year };
-  } catch (e) { return null; }
-}
-// User-initiated retry after a failure.
-function taxRetry() { _taxFailedKey = null; if (taxModalOpen()) renderTaxBreakdown(); ensureLiveTax(); }
-// Next federal estimated-tax (1040-ES) due date on/after today.
-function nextEstTaxDate() {
-  const now = new Date(), y = now.getFullYear();
-  const t = new Date(y, now.getMonth(), now.getDate());
-  const dues = [new Date(y,3,15), new Date(y,5,15), new Date(y,8,15), new Date(y+1,0,15)];
-  const next = dues.find(d => d >= t) || dues[0];
-  return next.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-}
-function openTaxModal() {
-  const s = taxSettings();
-  const sel = document.getElementById('tax-state');
-  if (sel && !sel.options.length) {
-    const codes = Object.keys(STATE_TAX).sort((a,b)=>STATE_TAX[a].localeCompare(STATE_TAX[b]));
-    sel.innerHTML = codes.map(c=>`<option value="${c}">${STATE_TAX[c]}</option>`).join('');
-  }
-  document.getElementById('tax-filing').value = s.filing;
-  document.getElementById('tax-other').value = s.other || '';
-  document.getElementById('tax-state').value = s.state;
-  _taxFailedKey = null; // let reopening retry a previously-failed fetch
-  renderTaxBreakdown();
-  openModal('modal-tax');
-}
-// Persist form → localStorage, then refresh the live breakdown (debounced so
-// typing "other income" doesn't spam the engine).
-function taxApply() {
-  lsSet('bk-tax-filing', document.getElementById('tax-filing').value);
-  lsSet('bk-tax-other', String(Math.max(0, parseFloat(document.getElementById('tax-other').value) || 0)));
-  lsSet('bk-tax-state', document.getElementById('tax-state').value);
-  _taxFailedKey = null;
-  renderTaxBreakdown();
-  clearTimeout(_taxDebounce);
-  _taxDebounce = setTimeout(ensureLiveTax, 500);
-}
-function renderTaxBreakdown() {
-  const box = document.getElementById('tax-breakdown'); if (!box) return;
-  const s = taxSettings(), P = Math.max(0, _taxProfit || 0);
-  const live = liveTaxFor(s);
-  const key = taxKey(_taxProfit, s);
-  const failed = _taxFailedKey === key;
-  const row = (label,sub,val)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2)">${label}${sub?`<div style="font-size:11px;color:var(--text3);">${sub}</div>`:''}</span><span style="font-family:inherit;white-space:nowrap">${fmt(val)}</span></div>`;
-  let h = '';
-  if (live) {
-    h += `<div style="font-size:11px;color:var(--text3);margin-bottom:.5rem">On ${viewYear()} net profit of <b style="color:var(--text2)">${fmt(P)}</b></div>`;
-    h += row('Self-employment tax', 'Social Security + Medicare', live.se);
-    h += row('Federal income tax', '', live.fed);
-    h += row((STATE_TAX[s.state]||'State') + ' income tax', '', live.state);
-    h += `<div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-top:.85rem;padding:.75rem .9rem;background:var(--accent-soft,rgba(124,92,252,.1));border-radius:var(--radius-sm)"><span style="font-size:11px;color:var(--text2);font-weight:700">Set aside</span><span style="font-family:inherit;color:var(--accent);font-weight:800;font-size:1.25rem">${fmt(live.total)}<span style="font-size:.8rem;opacity:.7"> · ${Math.round(live.rate*100)}%</span></span></div>`;
-    h += `<div style="font-size:11px;color:var(--text3);margin-top:.7rem;line-height:1.5"><span style="color:var(--green);font-weight:600">✓ Live via PolicyEngine</span>${live.year?(' · '+live.year+' tax year'):''}<br>Includes federal &amp; state deductions and credits. Next payment due <b>${nextEstTaxDate()}</b>.</div>`;
-  } else if (failed) {
-    h += `<div style="padding:.5rem 0;color:var(--text2)">Couldn’t reach the tax engine. <a onclick="taxRetry()" style="color:var(--accent);cursor:pointer;font-weight:600">Retry</a></div>`;
-  } else {
-    h += `<div style="padding:.5rem 0;color:var(--text3)">Calculating a live estimate…</div>`;
-  }
-  box.innerHTML = h;
-}
-function closeTaxModal() { closeModal('modal-tax'); renderDashboard(); }
 
 let _upcomingAll = false;   // "Show more" was tapped
 // 'Mon, Sep 7' — near dates read better with the weekday than the year.
@@ -12735,7 +12541,7 @@ function navSync() {
 // A few sheets need more than classList.remove('open') on the way out — closing
 // them by id alone would strand their in-flight state (a half-cropped logo, an
 // unfinished 2FA enrollment). Back must run the same closer their X button does.
-const MODAL_CLOSERS = { 'modal-logo-crop': 'cancelLogoCrop', 'modal-tax': 'closeTaxModal', 'modal-mfa-enroll': 'cancelMfaEnroll', 'modal-ask': 'askCancel' };
+const MODAL_CLOSERS = { 'modal-logo-crop': 'cancelLogoCrop', 'modal-mfa-enroll': 'cancelMfaEnroll', 'modal-ask': 'askCancel' };
 window.addEventListener('popstate', () => {
   if (_navSelfPop) { _navSelfPop = false; return; }
   const t = navBackTarget();

@@ -42,7 +42,6 @@ export default {
     if (url.pathname === '/plaid/disconnect' && req.method === 'POST') return plaidDisconnect(req, env);
     if (url.pathname === '/signup-status' && req.method === 'GET') return signupStatus(req, env);
     if (url.pathname === '/signup' && req.method === 'POST') return signupCreate(req, env);
-    if (url.pathname === '/tax-estimate' && req.method === 'POST') return taxEstimate(req, env);
     if (url.pathname === '/delete-account' && req.method === 'POST') return deleteAccount(req, env);
     if (env.ASSETS) return withSecurityHeaders(await env.ASSETS.fetch(req), env);
     return new Response('Bookkeeper. Static assets binding missing.', { status: 500 });
@@ -139,83 +138,6 @@ async function plaidAuth(req, env) {
   return hasFactor
     ? { res: jsonResp({ error: 'Enter your two-factor code to use bank sync.', mfa_required: 'verify' }, 403) }
     : { res: jsonResp({ error: 'Turn on two-factor authentication (Settings › Security) to use bank sync.', mfa_required: 'enroll' }, 403) };
-}
-
-// ──────────────────────────────────────────────────────────────────────
-// Live tax estimate via PolicyEngine — a free, open-source engine that computes
-// federal + every state's income tax (with each state's own deductions/credits,
-// which hand-coded brackets can't capture). The browser can't call it directly
-// (not in the CSP connect-src), so the Worker proxies: it builds an OpenFisca-US
-// household from {profit, filing, state, other}, asks for federal income tax
-// (tax unit), self-employment tax (person), and state income tax (tax unit), and
-// returns them. This is the client's only source — there is no offline fallback.
-const PE_API = 'https://api.policyengine.org/us/calculate';
-const PE_FILING = { single: 'SINGLE', mfj: 'JOINT', mfs: 'SEPARATE', hoh: 'HEAD_OF_HOUSEHOLD' };
-async function taxEstimate(req, env) {
-  const user = await authUser(req, env);
-  if (!user) return jsonResp({ error: 'Please sign in again.' }, 401);
-  let body = {};
-  try { body = await req.json(); } catch (e) { body = {}; }
-  const profit = Math.max(0, Math.round(Number(body.profit) || 0));
-  const other  = Math.max(0, Math.round(Number(body.other)  || 0));
-  const filing = PE_FILING[body.filing] || 'SINGLE';
-  const state  = String(body.state || 'MT').toUpperCase().slice(0, 2);
-  const joint  = filing === 'JOINT' || filing === 'SEPARATE';
-
-  // Try the current tax year first, then fall back to 2025 if PolicyEngine
-  // doesn't yet model it. First success wins.
-  const curYear = String(new Date().getUTCFullYear());
-  // The app can ask about a past year. Never a future one: a bad value means "now".
-  const asked = Number(body.year);
-  const want = Number.isInteger(asked) && asked >= 2020 && asked < Number(curYear) ? String(asked) : curYear;
-  const years = [...new Set([want, '2025'])];
-  for (const year of years) {
-    // Business net profit → self-employment income (drives SE tax + QBI). Other
-    // household income → wages. self_employment_tax is a PERSON-level variable
-    // (per PolicyEngine); income_tax and state_income_tax live on the tax unit.
-    // A zero-income spouse is added for joint/separate so the engine applies the
-    // right standard deduction and brackets.
-    const people = { you: { age: { [year]: 40 }, self_employment_income: { [year]: profit }, employment_income: { [year]: other }, self_employment_tax: { [year]: null } } };
-    const members = ['you'];
-    if (joint) { people.spouse = { age: { [year]: 40 }, self_employment_income: { [year]: 0 }, employment_income: { [year]: 0 } }; members.push('spouse'); }
-    const household = {
-      people,
-      tax_units:     { unit: { members, filing_status: { [year]: filing }, income_tax: { [year]: null }, state_income_tax: { [year]: null } } },
-      families:      { fam:  { members } },
-      marital_units: { mu:   { members: joint ? ['you', 'spouse'] : ['you'] } },
-      spm_units:     { spm:  { members } },
-      households:    { hh:   { members, state_name: { [year]: state } } },
-    };
-
-    // One transient retry (PolicyEngine occasionally 503s "no healthy upstream").
-    let r = null, raw = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        r = await fetch(PE_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ household }) });
-        const text = await r.text();
-        try { raw = JSON.parse(text); } catch (e) { raw = null; }
-        if (r.status < 500) break;         // 2xx/4xx are final; only retry 5xx
-      } catch (e) { r = null; }
-    }
-
-    if (!r) continue;
-    // PolicyEngine echoes the household with the requested nulls filled in
-    // (under `result` on newer deployments, or at the root on older ones).
-    const root = (raw && raw.result) ? raw.result : raw;
-    const tu  = root && root.tax_units && root.tax_units.unit;
-    const per = root && root.people && root.people.you;
-    const numAt = (obj, v) => { const x = obj && obj[v] && obj[v][year]; return typeof x === 'number' ? x : null; };
-    let fed = numAt(tu, 'income_tax'), st = numAt(tu, 'state_income_tax'), se = numAt(per, 'self_employment_tax');
-    if (fed != null && se != null && st != null) {
-      // Refundable credits (e.g. EITC) can push income tax below zero — that's a
-      // net refund, not something to "set aside". Floor each component at 0 so the
-      // set-aside is conservative and never shows a negative line.
-      se = Math.max(0, se); fed = Math.max(0, fed); st = Math.max(0, st);
-      const total = fed + se + st;
-      return jsonResp({ ok: true, engine: 'policyengine', year: Number(year), se, fed, state: st, total, rate: profit > 0 ? total / profit : 0 });
-    }
-  }
-  return jsonResp({ error: 'The tax engine returned an unexpected response.' }, 502);
 }
 
 // ──────────────────────────────────────────────────────────────────────
